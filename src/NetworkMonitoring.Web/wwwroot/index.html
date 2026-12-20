@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetPulse v2.0 — Hệ thống Giám sát Mạng (Network Monitoring)</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-dot"></div>
+      <div>
+        <h1>NetPulse Network Monitor <span class="version-pill">v2.0</span></h1>
+        <p class="subtitle">Giám sát ICMP / TCP / HTTP (Jitter &amp; Loss), Quét mạng LAN tự động &amp; Remote Agents (CPU/RAM/RX/TX)</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="lastUpdated" class="meta-pill">Đang tải...</span>
+      <button id="btnSweep" class="btn btn-secondary">Quét thiết bị</button>
+      <button id="btnScrollLan" class="btn btn-accent">Quét mạng LAN</button>
+      <button id="btnOpenAdd" class="btn btn-primary">+ Thêm thiết bị</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Row -->
+    <section class="kpi-grid">
+      <article class="kpi-card">
+        <span class="kpi-label">Tổng thiết bị</span>
+        <strong id="kpiTotal" class="kpi-value">0</strong>
+        <span class="kpi-sub">Đang giám sát</span>
+      </article>
+      <article class="kpi-card kpi-online">
+        <span class="kpi-label">Trực tuyến (Online)</span>
+        <strong id="kpiOnline" class="kpi-value">0</strong>
+        <span class="kpi-sub">Phản hồi ổn định</span>
+      </article>
+      <article class="kpi-card kpi-warning">
+        <span class="kpi-label">Chập chờn (Warning)</span>
+        <strong id="kpiWarning" class="kpi-value">0</strong>
+        <span class="kpi-sub">Trễ / Jitter / Mất gói</span>
+      </article>
+      <article class="kpi-card kpi-offline">
+        <span class="kpi-label">Mất kết nối (Offline)</span>
+        <strong id="kpiOffline" class="kpi-value">0</strong>
+        <span class="kpi-sub">Không phản hồi</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Độ trễ / Jitter TB</span>
+        <strong id="kpiLatency" class="kpi-value">0 ms</strong>
+        <span id="kpiJitterSub" class="kpi-sub">Jitter: 0 ms</span>
+      </article>
+      <article class="kpi-card kpi-agent">
+        <span class="kpi-label">Remote Agents</span>
+        <strong id="kpiAgents" class="kpi-value">0 / 0</strong>
+        <span class="kpi-sub">Máy tính gửi CPU/RAM/Net</span>
+      </article>
+      <article class="kpi-card kpi-alert">
+        <span class="kpi-label">Cảnh báo mới</span>
+        <strong id="kpiAlerts" class="kpi-value">0</strong>
+        <span class="kpi-sub">Active Alerts</span>
+      </article>
+    </section>
+
+    <!-- Main 2-column Grid -->
+    <section class="main-grid">
+      <!-- Devices Table -->
+      <div class="panel panel-wide">
+        <div class="panel-header">
+          <div>
+            <h2>Danh sách Thiết bị &amp; Độ ổn định mạng</h2>
+            <p class="panel-desc">Đo đa gói ICMP (Avg RTT, Jitter, Packet Loss %) — nhấn vào dòng để xem biểu đồ lịch sử</p>
+          </div>
+          <div class="filters">
+            <select id="statusFilter" class="input-sm">
+              <option value="ALL">Tất cả trạng thái</option>
+              <option value="Online">Online</option>
+              <option value="Warning">Warning</option>
+              <option value="Offline">Offline</option>
+            </select>
+            <input id="searchInput" type="text" class="input-sm" placeholder="Tìm tên / IP / nhóm..." />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="device-table">
+            <thead>
+              <tr>
+                <th>Trạng thái</th>
+                <th>Tên thiết bị</th>
+                <th>Host / IP</th>
+                <th>Giao thức</th>
+                <th>Độ trễ (Avg)</th>
+                <th>Jitter / Loss</th>
+                <th>Độ mượt</th>
+                <th>Uptime</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="deviceTableBody">
+              <tr><td colspan="9" class="empty-cell">Đang khởi tạo dữ liệu giám sát...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Alerts Feed -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Nhật ký Cảnh báo</h2>
+            <p class="panel-desc">Phát hiện rớt mạng, mất gói, jitter cao, tải CPU/RAM Agent</p>
+          </div>
+          <button id="btnAckAll" class="btn btn-xs btn-secondary">Xác nhận tất cả</button>
+        </div>
+        <div id="alertsList" class="alerts-list">
+          <div class="empty-cell">Chưa có cảnh báo nào.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LAN Discovery Scanner Section -->
+    <section id="lanSection" class="panel" style="margin-bottom: 18px;">
+      <div class="panel-header">
+        <div>
+          <h2>Quét Mạng LAN Tự Động (LAN Discovery &amp; Stability Scanner)</h2>
+          <p id="lanScanMeta" class="panel-desc">Tự động dò toàn bộ thiết bị đang dùng chung Wi-Fi / LAN (dải .1 – .254), đọc IP, MAC, Hostname, Jitter &amp; Mất gói rồi thêm giám sát bằng 1 click</p>
+        </div>
+        <div class="filters">
+          <input id="lanSubnetInput" type="text" class="input-sm" placeholder="Subnet (tự động, VD: 192.168.1)" style="width:225px;" />
+          <button id="btnLanScan" class="btn btn-accent">Quét toàn bộ mạng LAN</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="device-table">
+          <thead>
+            <tr>
+              <th>Địa chỉ IP</th>
+              <th>Địa chỉ MAC</th>
+              <th>Tên thiết bị (Hostname)</th>
+              <th>Độ trễ TB</th>
+              <th>Jitter</th>
+              <th>Mất gói</th>
+              <th>Đánh giá độ mượt</th>
+              <th>Giám sát</th>
+            </tr>
+          </thead>
+          <tbody id="lanTableBody">
+            <tr><td colspan="8" class="empty-cell">Nhấn nút <strong>"Quét toàn bộ mạng LAN"</strong> để phát hiện các thiết bị đang kết nối chung mạng với máy của bạn.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Remote Monitoring Agents Section -->
+    <section class="panel" style="margin-bottom: 18px;">
+      <div class="panel-header">
+        <div>
+          <h2>Máy tính / Server Từ Xa (Remote Monitoring Agents)</h2>
+          <p class="panel-desc">Nhận trực tiếp tốc độ mạng thực (RX/TX KB/s), % CPU và RAM từ các máy khác chạy NetPulse Agent</p>
+        </div>
+        <div class="agent-cmd-bar">
+          <code id="agentCmdText">dotnet run --project src/NetworkMonitoring.Agent -- --server http://localhost:5080 --name "May-Khac"</code>
+          <button id="btnCopyAgentCmd" class="btn btn-xs btn-secondary">Copy lệnh</button>
+        </div>
+      </div>
+      <div id="agentsGrid" class="agents-grid">
+        <div class="empty-cell">Chưa có Remote Agent nào kết nối. Hãy chạy lệnh Agent ở trên (trên máy này để thử nghiệm hoặc trên máy khác trong LAN bằng IP của máy chủ này) để xem CPU, RAM và băng thông RX/TX trực tiếp!</div>
+      </div>
+    </section>
+
+    <!-- Bottom Grid: Latency Chart + Quick Probe -->
+    <section class="bottom-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Biểu đồ Độ trễ &amp; Độ giật (Latency RTT)</h2>
+            <p id="chartSubtitle" class="panel-desc">Chọn thiết bị để theo dõi biến động ms theo thời gian</p>
+          </div>
+          <select id="chartDeviceSelect" class="input-sm"></select>
+        </div>
+        <div class="chart-box">
+          <canvas id="latencyChart" width="680" height="240"></canvas>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Chẩn đoán nhanh (Quick Probe — Đa gói)</h2>
+            <p class="panel-desc">Kiểm tra tức thời ICMP (4 gói đo Jitter &amp; Loss), TCP Port hoặc HTTP</p>
+          </div>
+        </div>
+        <form id="quickProbeForm" class="probe-form">
+          <div class="form-row">
+            <input id="probeHost" type="text" placeholder="VD: 192.168.1.1 hoặc 8.8.8.8" required />
+            <select id="probeProtocol">
+              <option value="ICMP">ICMP (4 gói)</option>
+              <option value="TCP">TCP Port</option>
+              <option value="HTTP">HTTP/HTTPS</option>
+            </select>
+            <input id="probePort" type="number" placeholder="Port" min="1" max="65535" style="width:90px; display:none;" />
+            <button type="submit" class="btn btn-primary">Kiểm tra</button>
+          </div>
+        </form>
+        <div id="probeResult" class="probe-output">Nhập địa chỉ IP/tên miền đích và nhấn "Kiểm tra" để đo Ping Min/Avg/Max, Jitter và Packet Loss.</div>
+      </div>
+    </section>
+
+    <!-- Local Network Interfaces -->
+    <section class="panel" style="margin-top: 18px;">
+      <div class="panel-header">
+        <div>
+          <h2>Card mạng máy chủ hiện tại (Local Host NIC Throughput)</h2>
+          <p class="panel-desc">Đọc trực tiếp bộ đếm băng thông RX/TX từ máy tính đang chạy máy chủ NetPulse</p>
+        </div>
+      </div>
+      <div id="nicGrid" class="nic-grid">
+        <div class="empty-cell">Đang thu thập thông số card mạng...</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Add Device -->
+  <div id="addModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Thêm mục tiêu giám sát mới</h3>
+        <button id="btnCloseModal" class="btn-icon">&times;</button>
+      </div>
+      <form id="addDeviceForm" class="modal-body">
+        <label>Tên hiển thị
+          <input id="devName" type="text" required placeholder="VD: Laptop Phòng Kỹ Thuật" />
+        </label>
+        <label>Địa chỉ Host / IP / URL
+          <input id="devHost" type="text" required placeholder="VD: 192.168.1.15 hoặc https://example.com" />
+        </label>
+        <div class="form-grid-2">
+          <label>Nhóm thiết bị
+            <input id="devGroup" type="text" value="LAN Devices" />
+          </label>
+          <label>Giao thức kiểm tra
+            <select id="devProtocol">
+              <option value="ICMP">ICMP (Ping đa gói)</option>
+              <option value="TCP">TCP (Port Check)</option>
+              <option value="HTTP">HTTP / HTTPS</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-grid-3">
+          <label>Cổng (TCP/HTTP)
+            <input id="devPort" type="number" min="1" max="65535" placeholder="Tùy chọn" />
+          </label>
+          <label>Ngưỡng trễ (ms)
+            <input id="devWarningMs" type="number" min="10" value="150" required />
+          </label>
+          <label>Số gói Ping / lượt
+            <input id="devPingCount" type="number" min="1" max="10" value="4" required />
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btnCancelModal" class="btn btn-secondary">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu &amp; Kiểm tra ngay</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

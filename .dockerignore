@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+.git/
+.vs/
+docs/
+src/NetworkMonitoring.Web/data/
+src/NetworkMonitoring.Agent/
+*.docx
+*.png
+*.user
