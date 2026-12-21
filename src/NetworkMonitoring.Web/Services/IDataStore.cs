@@ -8,6 +8,7 @@ public interface IDataStore
     Device? GetDevice(string id);
     Device AddDevice(Device device);
     Device? UpdateDevice(string id, CreateDeviceRequest request);
+    Device? SetDeviceEnabled(string id, bool enabled);
     bool DeleteDevice(string id);
     void RecordCheckResult(Device device, CheckResult result);
     IReadOnlyList<CheckResult> GetDeviceHistory(string deviceId, int limit = 60);

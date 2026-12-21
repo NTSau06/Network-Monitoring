@@ -31,6 +31,8 @@ public class DashboardSummary
     public int TotalAgentsCount { get; set; }
     public double AverageLatencyMs { get; set; }
     public double AverageJitterMs { get; set; }
+    public double AverageUptimePercent { get; set; }
+    public bool CloudMode { get; set; }
     public int CheckIntervalSeconds { get; set; }
     public DateTime ServerTimeUtc { get; set; } = DateTime.UtcNow;
     public List<Device> Devices { get; set; } = new();

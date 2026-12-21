@@ -22,6 +22,7 @@ COPY --from=build --chown=1000:1000 /app/publish ./
 USER user
 
 ENV PORT=10000 \
+    ASPNETCORE_HTTP_PORTS="" \
     CLOUD_MODE=true \
     ASPNETCORE_ENVIRONMENT=Production \
     DOTNET_EnableDiagnostics=0

@@ -24,10 +24,12 @@ builder.Services.AddHttpClient("NetworkProbe", client =>
     client.DefaultRequestHeaders.UserAgent.ParseAdd("NetPulseMonitor/2.0");
 });
 
+builder.Services.AddSingleton<ISettingsService, SettingsService>();
 builder.Services.AddSingleton<IDataStore, JsonDataStore>();
 builder.Services.AddSingleton<INetworkProbeService, NetworkProbeService>();
 builder.Services.AddSingleton<INetworkInterfaceService, NetworkInterfaceService>();
 builder.Services.AddSingleton<ILanDiscoveryService, LanDiscoveryService>();
+builder.Services.AddSingleton<INetworkToolsService, NetworkToolsService>();
 builder.Services.AddSingleton<AlertService>();
 builder.Services.AddSingleton<IRemoteAgentStore, RemoteAgentStore>();
 builder.Services.AddSingleton<MonitoringBackgroundService>();
@@ -39,7 +41,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 app.MapControllers();
-app.MapGet("/health", () => Results.Ok(new { status = "Healthy", version = "2.0", timestampUtc = DateTime.UtcNow }));
+app.MapGet("/health", () => Results.Ok(new { status = "Healthy", version = "3.0", timestampUtc = DateTime.UtcNow }));
 
 app.Lifetime.ApplicationStarted.Register(() =>
 {
@@ -55,7 +57,7 @@ app.Lifetime.ApplicationStarted.Register(() =>
         ?.ToString();
 
     Console.WriteLine("============================================================");
-    Console.WriteLine("  NetPulse Network Monitoring v2.0 dang chay!");
+    Console.WriteLine("  NetPulse Network Monitoring v3.0 dang chay!");
     Console.WriteLine($"  Dashboard (May nay) : http://localhost:{port}");
     if (!string.IsNullOrWhiteSpace(lanIp))
     {

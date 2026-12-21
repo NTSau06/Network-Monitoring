@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using NetworkMonitoring.Web.Models;
 
 namespace NetworkMonitoring.Web.Services;
@@ -8,34 +7,41 @@ public class MonitoringBackgroundService : BackgroundService
     private readonly IDataStore _store;
     private readonly INetworkProbeService _probeService;
     private readonly AlertService _alertService;
-    private readonly MonitoringOptions _options;
+    private readonly ISettingsService _settingsService;
     private readonly ILogger<MonitoringBackgroundService> _logger;
 
     public MonitoringBackgroundService(
         IDataStore store,
         INetworkProbeService probeService,
         AlertService alertService,
-        IOptions<MonitoringOptions> options,
+        ISettingsService settingsService,
         ILogger<MonitoringBackgroundService> logger)
     {
         _store = store;
         _probeService = probeService;
         _alertService = alertService;
-        _options = options.Value;
+        _settingsService = settingsService;
         _logger = logger;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var interval = TimeSpan.FromSeconds(Math.Max(3, _options.CheckIntervalSeconds));
-        _logger.LogInformation("Network Monitoring Worker started. Check interval: {Interval}s", interval.TotalSeconds);
+        _logger.LogInformation("Network Monitoring Worker started.");
 
-        // Run first sweep immediately on startup
         await RunMonitoringSweepAsync(stoppingToken);
 
-        using var timer = new PeriodicTimer(interval);
-        while (!stoppingToken.IsCancellationRequested && await timer.WaitForNextTickAsync(stoppingToken))
+        while (!stoppingToken.IsCancellationRequested)
         {
+            var intervalSec = Math.Clamp(_settingsService.GetSettings().CheckIntervalSeconds, 3, 300);
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(intervalSec), stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
             await RunMonitoringSweepAsync(stoppingToken);
         }
     }

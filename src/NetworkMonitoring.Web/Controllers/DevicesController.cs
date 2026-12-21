@@ -69,15 +69,46 @@ public class DevicesController : ControllerBase
     }
 
     [HttpPut("{id}")]
-    public ActionResult<Device> Update(string id, [FromBody] CreateDeviceRequest request)
+    public async Task<ActionResult<Device>> Update(string id, [FromBody] CreateDeviceRequest request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Host))
         {
             return BadRequest(new { message = "Name and Host are required." });
         }
 
+        if (request.Protocol == MonitorProtocol.TCP && (request.Port is null or < 1 or > 65535))
+        {
+            return BadRequest(new { message = "TCP protocol requires a valid port (1-65535)." });
+        }
+
         var updated = _store.UpdateDevice(id, request);
-        return updated is null ? NotFound(new { message = "Device not found" }) : Ok(updated);
+        if (updated is null) return NotFound(new { message = "Device not found" });
+
+        if (updated.Enabled)
+        {
+            await _worker.CheckSingleDeviceAsync(updated, ct);
+            updated = _store.GetDevice(id) ?? updated;
+        }
+
+        return Ok(updated);
+    }
+
+    [HttpPost("{id}/toggle")]
+    public async Task<ActionResult<Device>> Toggle(string id, CancellationToken ct)
+    {
+        var current = _store.GetDevice(id);
+        if (current is null) return NotFound(new { message = "Device not found" });
+
+        var updated = _store.SetDeviceEnabled(id, !current.Enabled);
+        if (updated is null) return NotFound();
+
+        if (updated.Enabled)
+        {
+            await _worker.CheckSingleDeviceAsync(updated, ct);
+            updated = _store.GetDevice(id) ?? updated;
+        }
+
+        return Ok(updated);
     }
 
     [HttpDelete("{id}")]

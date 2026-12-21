@@ -314,6 +314,24 @@ public class JsonDataStore : IDataStore
         }
     }
 
+    public Device? SetDeviceEnabled(string id, bool enabled)
+    {
+        lock (_sync)
+        {
+            var existing = _devices.FirstOrDefault(d => d.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+            if (existing is null) return null;
+            existing.Enabled = enabled;
+            if (!enabled)
+            {
+                existing.Status = DeviceStatus.Unknown;
+                existing.QualityLabel = "Tạm dừng";
+                existing.LastMessage = "Đã tạm dừng giám sát";
+            }
+            PersistDevicesUnsafe();
+            return CloneDevice(existing);
+        }
+    }
+
     public bool DeleteDevice(string id)
     {
         lock (_sync)
