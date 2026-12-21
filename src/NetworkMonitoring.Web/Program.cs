@@ -38,7 +38,13 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<MonitoringBackgrou
 var app = builder.Build();
 
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        ctx.Context.Response.Headers["Cache-Control"] = "no-cache, must-revalidate";
+    }
+});
 
 app.MapControllers();
 app.MapGet("/health", () => Results.Ok(new { status = "Healthy", version = "3.0", timestampUtc = DateTime.UtcNow }));
