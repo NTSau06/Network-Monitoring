@@ -34,6 +34,9 @@ public class SettingsService : ISettingsService
             DefaultTimeoutMs = Math.Clamp(opt.DefaultTimeoutMs, 500, 15000),
             WebhookEnabled = false,
             WebhookUrl = string.Empty,
+            TelegramEnabled = false,
+            TelegramBotToken = string.Empty,
+            TelegramChatId = string.Empty,
             NotifyOnWarning = true,
             NotifyOnRecovery = true
         };
@@ -69,6 +72,9 @@ public class SettingsService : ISettingsService
                 DefaultTimeoutMs = _current.DefaultTimeoutMs,
                 WebhookEnabled = _current.WebhookEnabled,
                 WebhookUrl = _current.WebhookUrl,
+                TelegramEnabled = _current.TelegramEnabled,
+                TelegramBotToken = _current.TelegramBotToken,
+                TelegramChatId = _current.TelegramChatId,
                 NotifyOnWarning = _current.NotifyOnWarning,
                 NotifyOnRecovery = _current.NotifyOnRecovery
             };
@@ -98,6 +104,9 @@ public class SettingsService : ISettingsService
         DefaultTimeoutMs = Math.Clamp(s.DefaultTimeoutMs, 500, 15000),
         WebhookEnabled = s.WebhookEnabled,
         WebhookUrl = (s.WebhookUrl ?? string.Empty).Trim(),
+        TelegramEnabled = s.TelegramEnabled,
+        TelegramBotToken = (s.TelegramBotToken ?? string.Empty).Trim(),
+        TelegramChatId = (s.TelegramChatId ?? string.Empty).Trim(),
         NotifyOnWarning = s.NotifyOnWarning,
         NotifyOnRecovery = s.NotifyOnRecovery
     };

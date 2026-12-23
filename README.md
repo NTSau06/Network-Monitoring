@@ -1,19 +1,21 @@
-# NetPulse v3.0 — Network Monitoring System (NOC)
+# NetPulse NOC v4.0 — Network Monitoring System
 
-Hệ thống giám sát mạng thời gian thực chuẩn **NOC (Network Operations Center)** xây dựng trên nền tảng **ASP.NET Core (.NET 8.0)** kèm ứng dụng **Remote Monitoring Agent (.NET 8.0)** và giao diện **Web Dashboard hiện đại đa tab (Sidebar + Topology Map + Dark/Light Mode)**, không cần cài đặt cơ sở dữ liệu ngoài.
+Hệ thống giám sát mạng thời gian thực chuẩn **NOC (Network Operations Center)** xây dựng trên nền tảng **ASP.NET Core (.NET 8.0)** tích hợp **SignalR WebSocket**, **Phân quyền RBAC (Admin/Viewer) + Audit Log**, ứng dụng **Remote Monitoring Agent (.NET 8.0)** và giao diện **Web Dashboard đa tab (Sidebar + Topology Map + Dark/Light Mode + Public Status Page + Báo cáo PDF)**, không cần cài đặt cơ sở dữ liệu ngoài.
 
-## Tính năng nổi bật (v3.0 — Phiên bản Đồ án)
-- **Giao diện NOC hiện đại đa tab (Responsive Desktop & Mobile)**: Thanh điều hướng Sidebar 8 mục, chuyển đổi nhanh **Chế độ Tối / Sáng (Dark / Light Mode)**, thông báo Toast mượt mà, biểu đồ **SLA Donut Chart** và biểu đồ **Latency RTT Gradient Area**.
-- **Bản đồ Sơ đồ Mạng Trực quan (Live Network Topology Map)**: Trực quan hóa kết nối thời gian thực từ Máy chủ NetPulse Core tới từng Thiết bị và Remote Agent (màu theo trạng thái Online/Warning/Offline, hiệu ứng gói tin chuyển động, nhấn vào từng nút mạng để xem chi tiết).
-- **Quản lý Thiết bị đầy đủ (Full CRUD)**: Thêm mới, **Chỉnh sửa (Edit)**, **Tạm dừng / Tiếp tục (Pause / Resume)**, lọc theo nhóm/trạng thái, kiểm tra tức thời và xóa thiết bị.
-- **Giám sát đa giao thức & Đo độ ổn định mạng**: Hỗ trợ **ICMP Ping đa gói** (mặc định 4 gói/lượt — tính Min/Avg/Max RTT, **Jitter / độ giật**, **Packet Loss %** và xếp hạng độ mượt *Xuất sắc / Tốt / Trung bình / Kém*), **TCP Port Check** và **HTTP/HTTPS Health Check**.
-- **Bộ Công cụ Chẩn đoán Mạng (3-trong-1)**:
-  - **Quick Probe đa gói** (ICMP / TCP / HTTP).
-  - **TCP Port Scanner**: Quét song song 18 cổng phổ biến (FTP, SSH, DNS, HTTP, HTTPS, SQL, MySQL, RDP, Redis...) hoặc dải cổng tùy chỉnh.
-  - **DNS & SSL/TLS Inspector**: Phân giải IPv4/IPv6 và kiểm tra tổ chức cấp, giao thức TLS và số ngày còn hiệu lực của chứng chỉ SSL.
-- **Quét mạng LAN tự động (LAN Discovery)**: Quét song song 254 IP trong subnet (`.1 – .254`), đọc bảng ARP lấy **MAC**, phân giải **Hostname**, đo Jitter & Loss và thêm vào giám sát bằng 1 click.
-- **Remote Monitoring Agent (`src/NetworkMonitoring.Agent`)**: Chạy trên máy tính/server Windows & Linux gửi trực tiếp **% CPU**, **RAM (MB & %)** và **băng thông thực RX/TX (KB/s)** về Dashboard trung tâm.
-- **Cảnh báo Webhook, Cài đặt động & Xuất báo cáo CSV**: Thay đổi chu kỳ quét không cần restart, gửi cảnh báo tự động tới **Discord / Slack / Custom Webhook** kèm nút *Gửi thử Webhook*, và **xuất báo cáo CSV** (UTF-8 BOM tương thích Excel tiếng Việt) cho Thiết bị và Nhật ký Cảnh báo.
+## Tính năng nổi bật (v4.0 — Phiên bản Đồ án Hoàn thiện)
+- **Đăng nhập, Phân quyền RBAC (`Admin` / `Viewer`) & Audit Log**: Xác thực Cookie `HttpOnly` (mật khẩu băm PBKDF2-SHA256). `Admin` có toàn quyền quản trị & xem nhật ký thao tác (`data/audit-log.json`); `Viewer` chỉ xem giám sát & tra cứu (API chặn `403 Forbidden`). Tài khoản mặc định: **`admin / admin123`** và **`viewer / viewer123`** *(đổi được qua biến môi trường `ADMIN_PASSWORD`, `VIEWER_PASSWORD`)*.
+- **Cập nhật Thời gian thực qua SignalR WebSocket (`/hubs/monitoring`)**: Máy chủ chủ động đẩy ngay `SummaryUpdated` và `AlertTriggered` qua WebSocket thay cho HTTP Polling, tự kết nối lại khi đứt mạng.
+- **Trang Trạng thái Công khai (`/status`) & Xuất Báo cáo PDF (`/report`)**: Trang `/status` công khai không cần đăng nhập hiển thị thanh lịch sử 30 mẫu xanh/vàng/đỏ; trang `/report` định dạng chuẩn A4 để in hoặc lưu trực tiếp thành file **PDF** kèm nút tải **CSV** (Excel UTF-8 BOM).
+- **Cảnh báo đa kênh — Telegram Bot & Discord/Slack Webhook**: Nhập `Bot Token + Chat ID` hoặc `Webhook URL` trực tiếp trong tab *Cài đặt* kèm nút *Gửi thử Telegram / Gửi thử Webhook*.
+- **Giao diện NOC hiện đại đa tab & Sơ đồ Mạng trực quan (Live Network Topology Map)**: Sidebar 8 mục responsive Mobile/Desktop, Dark/Light Mode, SLA Donut Chart, Latency Gradient Area và Bản đồ Topology hình sao động.
+- **Quản lý Thiết bị đầy đủ (Full CRUD + Pause/Resume)** & **Giám sát đa giao thức**: ICMP Ping đa gói (4 gói — Min/Avg/Max RTT, **Jitter**, **Packet Loss %**, xếp hạng độ mượt), TCP Port và HTTP/HTTPS.
+- **Bộ Công cụ Chẩn đoán Mạng (5-trong-1)**:
+  - **Quick Probe đa gói** (ICMP / TCP / HTTP)
+  - **DNS & SSL/TLS Inspector** (IPv4/IPv6 + kiểm tra hạn chứng chỉ X.509)
+  - **Traceroute** (dò từng chặng định tuyến Hop 1 → Hop N kèm độ trễ)
+  - **GeoIP / ISP Lookup** (Quốc gia, Thành phố, Nhà mạng ISP, ASN, Tọa độ)
+  - **TCP Port Scanner** (quét song song 18 cổng phổ biến hoặc dải cổng tùy chỉnh)
+- **Quét mạng LAN tự động (LAN Discovery)** & **Remote Monitoring Agent + Biểu đồ lịch sử CPU/RAM/RX/TX**: Quét 254 IP chung Wi-Fi/LAN đọc MAC ARP; theo dõi trực tiếp và vẽ biểu đồ lịch sử CPU/RAM/băng thông của các PC/Server từ xa.
 
 ## Cấu trúc thư mục
 ```text
@@ -48,7 +50,9 @@ dotnet build NetworkMonitoring.sln
 dotnet run --project src/NetworkMonitoring.Web
 ```
 Mở trình duyệt tại:
-- Trên máy hiện tại: `http://localhost:5080`
+- **NOC Dashboard (yêu cầu đăng nhập):** `http://localhost:5080` *(Tài khoản mẫu: `admin / admin123` hoặc `viewer / viewer123`)*
+- **Public Status Page (công khai):** `http://localhost:5080/status`
+- **Báo cáo In / Xuất PDF:** `http://localhost:5080/report`
 - Từ máy khác trong cùng mạng LAN: `http://<IP-MAY-CHU>:5080` (ví dụ `http://192.168.1.177:5080`)
 
 ### 2. Chạy Remote Monitoring Agent (trên máy này để thử nghiệm hoặc trên máy tính khác)
@@ -136,3 +140,4 @@ Sau khi deploy xong (lên Render hoặc Hugging Face Spaces), bạn vẫn có th
 ```powershell
 dotnet run --project src/NetworkMonitoring.Agent -- --server https://<LINK-CLOUD-CUA-BAN> --name "May-Cua-Toi" --interval 5
 ```
+   

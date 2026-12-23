@@ -59,6 +59,9 @@ public class RuntimeSettings
     public int DefaultTimeoutMs { get; set; } = 3000;
     public bool WebhookEnabled { get; set; }
     public string WebhookUrl { get; set; } = string.Empty;
+    public bool TelegramEnabled { get; set; }
+    public string TelegramBotToken { get; set; } = string.Empty;
+    public string TelegramChatId { get; set; } = string.Empty;
     public bool NotifyOnWarning { get; set; } = true;
     public bool NotifyOnRecovery { get; set; } = true;
 }

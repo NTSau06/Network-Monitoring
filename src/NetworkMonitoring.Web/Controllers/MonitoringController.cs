@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using System.Text;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NetworkMonitoring.Web.Models;
 using NetworkMonitoring.Web.Services;
@@ -7,6 +9,7 @@ namespace NetworkMonitoring.Web.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class MonitoringController : ControllerBase
 {
     private readonly IDataStore _store;
@@ -14,9 +17,10 @@ public class MonitoringController : ControllerBase
     private readonly INetworkProbeService _probeService;
     private readonly ILanDiscoveryService _lanDiscoveryService;
     private readonly INetworkToolsService _toolsService;
-    private readonly IRemoteAgentStore _agentStore;
     private readonly ISettingsService _settingsService;
     private readonly AlertService _alertService;
+    private readonly IRealtimeBroadcaster _broadcaster;
+    private readonly IAuditLogService _auditLog;
     private readonly MonitoringBackgroundService _worker;
 
     public MonitoringController(
@@ -25,9 +29,10 @@ public class MonitoringController : ControllerBase
         INetworkProbeService probeService,
         ILanDiscoveryService lanDiscoveryService,
         INetworkToolsService toolsService,
-        IRemoteAgentStore agentStore,
         ISettingsService settingsService,
         AlertService alertService,
+        IRealtimeBroadcaster broadcaster,
+        IAuditLogService auditLog,
         MonitoringBackgroundService worker)
     {
         _store = store;
@@ -35,94 +40,48 @@ public class MonitoringController : ControllerBase
         _probeService = probeService;
         _lanDiscoveryService = lanDiscoveryService;
         _toolsService = toolsService;
-        _agentStore = agentStore;
         _settingsService = settingsService;
         _alertService = alertService;
+        _broadcaster = broadcaster;
+        _auditLog = auditLog;
         _worker = worker;
     }
 
     [HttpGet("summary")]
-    public ActionResult<DashboardSummary> GetSummary()
-    {
-        var devices = _store.GetDevices().ToList();
-        var alerts = _store.GetAlerts(unacknowledgedOnly: false, limit: 50).ToList();
-        var interfaces = _interfaceService.GetInterfaceStats().ToList();
-        var agents = _agentStore.GetAgents().ToList();
-        var settings = _settingsService.GetSettings();
-
-        var latencySamples = devices
-            .Where(d => d.Enabled && d.LastLatencyMs.HasValue)
-            .Select(d => d.LastLatencyMs!.Value)
-            .ToList();
-
-        var jitterSamples = devices
-            .Where(d => d.Enabled && d.LastJitterMs.HasValue)
-            .Select(d => d.LastJitterMs!.Value)
-            .ToList();
-
-        var enabledDevices = devices.Where(d => d.Enabled).ToList();
-        var avgUptime = enabledDevices.Count > 0
-            ? Math.Round(enabledDevices.Average(d => d.UptimePercent), 2)
-            : 100.0;
-
-        var isCloudMode = string.Equals(
-            Environment.GetEnvironmentVariable("CLOUD_MODE"),
-            "true",
-            StringComparison.OrdinalIgnoreCase);
-
-        var summary = new DashboardSummary
-        {
-            TotalDevices = devices.Count,
-            OnlineCount = devices.Count(d => d.Status == DeviceStatus.Online),
-            WarningCount = devices.Count(d => d.Status == DeviceStatus.Warning),
-            OfflineCount = devices.Count(d => d.Status == DeviceStatus.Offline),
-            UnknownCount = devices.Count(d => d.Status == DeviceStatus.Unknown),
-            ActiveAlertsCount = alerts.Count(a => !a.Acknowledged),
-            OnlineAgentsCount = agents.Count(a => a.IsOnline),
-            TotalAgentsCount = agents.Count,
-            AverageLatencyMs = latencySamples.Count > 0 ? Math.Round(latencySamples.Average(), 2) : 0,
-            AverageJitterMs = jitterSamples.Count > 0 ? Math.Round(jitterSamples.Average(), 2) : 0,
-            AverageUptimePercent = avgUptime,
-            CloudMode = isCloudMode,
-            CheckIntervalSeconds = settings.CheckIntervalSeconds,
-            ServerTimeUtc = DateTime.UtcNow,
-            Devices = devices,
-            RecentAlerts = alerts,
-            Interfaces = interfaces,
-            RemoteAgents = agents
-        };
-
-        return Ok(summary);
-    }
+    public ActionResult<DashboardSummary> GetSummary() => Ok(_broadcaster.BuildSummary());
 
     [HttpGet("interfaces")]
-    public ActionResult<IReadOnlyList<NetworkInterfaceStat>> GetInterfaces()
-    {
-        return Ok(_interfaceService.GetInterfaceStats());
-    }
+    public ActionResult<IReadOnlyList<NetworkInterfaceStat>> GetInterfaces() => Ok(_interfaceService.GetInterfaceStats());
 
     [HttpGet("alerts")]
-    public ActionResult<IReadOnlyList<AlertEvent>> GetAlerts([FromQuery] bool unacknowledgedOnly = false, [FromQuery] int limit = 100)
-    {
-        return Ok(_store.GetAlerts(unacknowledgedOnly, limit));
-    }
+    public ActionResult<IReadOnlyList<AlertEvent>> GetAlerts([FromQuery] bool unacknowledgedOnly = false, [FromQuery] int limit = 100) =>
+        Ok(_store.GetAlerts(unacknowledgedOnly, limit));
 
     [HttpPost("alerts/{id}/ack")]
-    public IActionResult AcknowledgeAlert(string id)
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> AcknowledgeAlert(string id, CancellationToken ct)
     {
-        return _store.AcknowledgeAlert(id) ? Ok(new { acknowledged = true }) : NotFound();
+        if (!_store.AcknowledgeAlert(id)) return NotFound();
+        LogAudit("ACK_ALERT", id, "Xác nhận xử lý cảnh báo");
+        await _broadcaster.BroadcastSummaryAsync(ct);
+        return Ok(new { acknowledged = true });
     }
 
     [HttpPost("alerts/ack-all")]
-    public IActionResult AcknowledgeAll()
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> AcknowledgeAll(CancellationToken ct)
     {
         var count = _store.AcknowledgeAllAlerts();
+        LogAudit("ACK_ALL_ALERTS", "Alerts", $"Xác nhận toàn bộ {count} cảnh báo");
+        await _broadcaster.BroadcastSummaryAsync(ct);
         return Ok(new { acknowledgedCount = count });
     }
 
     [HttpPost("sweep")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> TriggerSweep(CancellationToken ct)
     {
+        LogAudit("MANUAL_SWEEP", "All Devices", "Kích hoạt quét thủ công toàn bộ thiết bị");
         await _worker.RunMonitoringSweepAsync(ct);
         return Ok(new { message = "Monitoring sweep completed", timestampUtc = DateTime.UtcNow });
     }
@@ -130,10 +89,7 @@ public class MonitoringController : ControllerBase
     [HttpPost("probe")]
     public async Task<ActionResult<CheckResult>> QuickProbe([FromBody] QuickProbeRequest request, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.Host))
-        {
-            return BadRequest(new { message = "Host is required." });
-        }
+        if (string.IsNullOrWhiteSpace(request.Host)) return BadRequest(new { message = "Host is required." });
 
         var tempDevice = new Device
         {
@@ -148,14 +104,15 @@ public class MonitoringController : ControllerBase
             PingCount = Math.Clamp(request.PingCount <= 0 ? 4 : request.PingCount, 1, 10)
         };
 
-        var result = await _probeService.ProbeAsync(tempDevice, ct);
-        return Ok(result);
+        return Ok(await _probeService.ProbeAsync(tempDevice, ct));
     }
 
     [HttpPost("lan-scan")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<LanScanResult>> ScanLan([FromQuery] string? subnet = null, CancellationToken ct = default)
     {
         var result = await _lanDiscoveryService.ScanSubnetAsync(subnet, ct);
+        LogAudit("LAN_SCAN", result.SubnetPrefix, $"Phát hiện {result.OnlineHostsCount} thiết bị trong {result.DurationSeconds}s");
         return Ok(result);
     }
 
@@ -169,45 +126,62 @@ public class MonitoringController : ControllerBase
     [HttpPost("port-scan")]
     public async Task<ActionResult<PortScanResult>> ScanPorts([FromBody] PortScanRequest request, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.Host))
-        {
-            return BadRequest(new { message = "Host is required." });
-        }
-        var result = await _toolsService.ScanPortsAsync(request, ct);
-        return Ok(result);
+        if (string.IsNullOrWhiteSpace(request.Host)) return BadRequest(new { message = "Host is required." });
+        return Ok(await _toolsService.ScanPortsAsync(request, ct));
     }
 
     [HttpPost("dns-ssl")]
     public async Task<ActionResult<DnsSslInspectResult>> InspectDnsAndSsl([FromBody] DnsSslInspectRequest request, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.Host))
-        {
-            return BadRequest(new { message = "Host is required." });
-        }
-        var result = await _toolsService.InspectDnsAndSslAsync(request, ct);
-        return Ok(result);
+        if (string.IsNullOrWhiteSpace(request.Host)) return BadRequest(new { message = "Host is required." });
+        return Ok(await _toolsService.InspectDnsAndSslAsync(request, ct));
+    }
+
+    [HttpPost("traceroute")]
+    public async Task<ActionResult<TracerouteResult>> Traceroute([FromBody] TracerouteRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Host)) return BadRequest(new { message = "Host is required." });
+        return Ok(await _toolsService.TracerouteAsync(request, ct));
+    }
+
+    [HttpPost("geoip")]
+    public async Task<ActionResult<GeoIpResult>> GeoIp([FromBody] GeoIpRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Host)) return BadRequest(new { message = "Host is required." });
+        return Ok(await _toolsService.LookupGeoIpAsync(request, ct));
     }
 
     [HttpGet("settings")]
-    public ActionResult<RuntimeSettings> GetSettings()
-    {
-        return Ok(_settingsService.GetSettings());
-    }
+    [Authorize(Roles = "Admin")]
+    public ActionResult<RuntimeSettings> GetSettings() => Ok(_settingsService.GetSettings());
 
     [HttpPut("settings")]
-    public ActionResult<RuntimeSettings> UpdateSettings([FromBody] RuntimeSettings settings)
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<RuntimeSettings>> UpdateSettings([FromBody] RuntimeSettings settings, CancellationToken ct)
     {
-        return Ok(_settingsService.UpdateSettings(settings));
+        var saved = _settingsService.UpdateSettings(settings);
+        LogAudit("UPDATE_SETTINGS", "System", $"Interval={saved.CheckIntervalSeconds}s, Webhook={saved.WebhookEnabled}, Telegram={saved.TelegramEnabled}");
+        await _broadcaster.BroadcastSummaryAsync(ct);
+        return Ok(saved);
     }
 
     [HttpPost("settings/test-webhook")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> TestWebhook([FromBody] RuntimeSettings payload, CancellationToken ct)
     {
-        var url = !string.IsNullOrWhiteSpace(payload.WebhookUrl)
-            ? payload.WebhookUrl
-            : _settingsService.GetSettings().WebhookUrl;
-
+        var url = !string.IsNullOrWhiteSpace(payload.WebhookUrl) ? payload.WebhookUrl : _settingsService.GetSettings().WebhookUrl;
         var (ok, message) = await _alertService.TestWebhookAsync(url, ct);
+        return ok ? Ok(new { ok, message }) : BadRequest(new { ok, message });
+    }
+
+    [HttpPost("settings/test-telegram")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> TestTelegram([FromBody] RuntimeSettings payload, CancellationToken ct)
+    {
+        var current = _settingsService.GetSettings();
+        var token = !string.IsNullOrWhiteSpace(payload.TelegramBotToken) ? payload.TelegramBotToken : current.TelegramBotToken;
+        var chatId = !string.IsNullOrWhiteSpace(payload.TelegramChatId) ? payload.TelegramChatId : current.TelegramChatId;
+        var (ok, message) = await _alertService.TestTelegramAsync(token, chatId, ct);
         return ok ? Ok(new { ok, message }) : BadRequest(new { ok, message });
     }
 
@@ -252,9 +226,13 @@ public class MonitoringController : ControllerBase
         return File(bytes, "text/csv; charset=utf-8", $"netpulse-alerts-{DateTime.UtcNow:yyyyMMdd-HHmm}.csv");
     }
 
-    private static string Csv(string? val)
+    private static string Csv(string? val) => string.IsNullOrEmpty(val) ? "\"\"" : "\"" + val.Replace("\"", "\"\"") + "\"";
+
+    private void LogAudit(string action, string target, string details)
     {
-        if (string.IsNullOrEmpty(val)) return "\"\"";
-        return "\"" + val.Replace("\"", "\"\"") + "\"";
+        var user = User.FindFirstValue(ClaimTypes.Name) ?? "admin";
+        var role = User.FindFirstValue(ClaimTypes.Role) ?? "Admin";
+        var ip = HttpContext.Connection.RemoteIpAddress?.MapToIPv4().ToString() ?? "-";
+        _auditLog.Log(user, role, action, target, details, ip);
     }
 }

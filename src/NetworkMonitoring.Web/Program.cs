@@ -1,4 +1,6 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using NetworkMonitoring.Web.Hubs;
 using NetworkMonitoring.Web.Models;
 using NetworkMonitoring.Web.Services;
 
@@ -13,17 +15,46 @@ if (!string.IsNullOrWhiteSpace(envPort))
 builder.Services.Configure<MonitoringOptions>(
     builder.Configuration.GetSection(MonitoringOptions.SectionName));
 
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "NetPulse.Auth";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.ExpireTimeSpan = TimeSpan.FromHours(12);
+        options.Events.OnRedirectToLogin = ctx =>
+        {
+            ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return ctx.Response.WriteAsJsonAsync(new { message = "Vui lòng đăng nhập để sử dụng tính năng này." });
+        };
+        options.Events.OnRedirectToAccessDenied = ctx =>
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return ctx.Response.WriteAsJsonAsync(new { message = "Tài khoản Viewer không có quyền thực hiện thao tác này (yêu cầu quyền Admin)." });
+        };
+    });
+
+builder.Services.AddAuthorization();
+
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
 
+builder.Services.AddSignalR()
+    .AddJsonProtocol(options =>
+    {
+        options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    });
+
 builder.Services.AddHttpClient("NetworkProbe", client =>
 {
-    client.DefaultRequestHeaders.UserAgent.ParseAdd("NetPulseMonitor/2.0");
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("NetPulseMonitor/4.0");
 });
 
+builder.Services.AddSingleton<IAuthService, AuthService>();
+builder.Services.AddSingleton<IAuditLogService, AuditLogService>();
 builder.Services.AddSingleton<ISettingsService, SettingsService>();
 builder.Services.AddSingleton<IDataStore, JsonDataStore>();
 builder.Services.AddSingleton<INetworkProbeService, NetworkProbeService>();
@@ -32,6 +63,7 @@ builder.Services.AddSingleton<ILanDiscoveryService, LanDiscoveryService>();
 builder.Services.AddSingleton<INetworkToolsService, NetworkToolsService>();
 builder.Services.AddSingleton<AlertService>();
 builder.Services.AddSingleton<IRemoteAgentStore, RemoteAgentStore>();
+builder.Services.AddSingleton<IRealtimeBroadcaster, RealtimeBroadcaster>();
 builder.Services.AddSingleton<MonitoringBackgroundService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<MonitoringBackgroundService>());
 
@@ -46,8 +78,15 @@ app.UseStaticFiles(new StaticFileOptions
     }
 });
 
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapControllers();
-app.MapGet("/health", () => Results.Ok(new { status = "Healthy", version = "3.0", timestampUtc = DateTime.UtcNow }));
+app.MapHub<MonitoringHub>("/hubs/monitoring").RequireAuthorization();
+
+app.MapGet("/health", () => Results.Ok(new { status = "Healthy", version = "4.0", timestampUtc = DateTime.UtcNow }));
+app.MapGet("/status", (IWebHostEnvironment env) => Results.File(Path.Combine(env.WebRootPath, "status.html"), "text/html; charset=utf-8"));
+app.MapGet("/report", (IWebHostEnvironment env) => Results.File(Path.Combine(env.WebRootPath, "report.html"), "text/html; charset=utf-8"));
 
 app.Lifetime.ApplicationStarted.Register(() =>
 {
@@ -63,12 +102,14 @@ app.Lifetime.ApplicationStarted.Register(() =>
         ?.ToString();
 
     Console.WriteLine("============================================================");
-    Console.WriteLine("  NetPulse Network Monitoring v3.0 dang chay!");
-    Console.WriteLine($"  Dashboard (May nay) : http://localhost:{port}");
+    Console.WriteLine("  NetPulse NOC v4.0 (SignalR + RBAC + Audit + Telegram)");
+    Console.WriteLine($"  NOC Dashboard   : http://localhost:{port}");
+    Console.WriteLine($"  Public Status   : http://localhost:{port}/status");
     if (!string.IsNullOrWhiteSpace(lanIp))
     {
-        Console.WriteLine($"  Dashboard (Mang LAN): http://{lanIp}:{port}");
+        Console.WriteLine($"  Mang LAN        : http://{lanIp}:{port}");
     }
+    Console.WriteLine("  Tai khoan mau   : admin/admin123 | viewer/viewer123");
     Console.WriteLine("============================================================");
 });
 

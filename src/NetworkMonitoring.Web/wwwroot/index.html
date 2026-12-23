@@ -3,13 +3,53 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NetPulse NOC v3.0 — Hệ thống Giám sát Mạng Chuyên nghiệp</title>
-  <link rel="stylesheet" href="css/styles.css?v=3.0" />
+  <title>NetPulse NOC v4.0 — Hệ thống Giám sát Mạng Chuyên nghiệp</title>
+  <link rel="stylesheet" href="css/styles.css?v=4.0" />
 </head>
 <body>
+  <!-- Login Gate Overlay -->
+  <div id="loginOverlay" class="login-overlay">
+    <div class="login-card">
+      <div class="login-head">
+        <div class="brand-mark">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+        </div>
+        <div>
+          <h2>NetPulse NOC <span class="ver-chip">v4.0</span></h2>
+          <p class="subtitle">Đăng nhập hệ thống Giám sát Mạng (RBAC + SignalR)</p>
+        </div>
+      </div>
+
+      <form id="loginForm" class="login-form">
+        <label>Tên đăng nhập
+          <input id="loginUser" type="text" required autocomplete="username" placeholder="admin hoặc viewer" />
+        </label>
+        <label>Mật khẩu
+          <input id="loginPass" type="password" required autocomplete="current-password" placeholder="••••••••" />
+        </label>
+        <div id="loginError" class="login-err hidden"></div>
+        <button id="btnLoginSubmit" type="submit" class="btn btn-primary btn-block">Đăng nhập vào NOC</button>
+      </form>
+
+      <div class="login-demo-box">
+        <div class="login-demo-title">Tài khoản thử nghiệm (phân quyền RBAC):</div>
+        <div class="login-demo-btns">
+          <button type="button" id="btnFillAdmin" class="btn btn-xs btn-secondary">Admin (admin / admin123)</button>
+          <button type="button" id="btnFillViewer" class="btn btn-xs btn-secondary">Viewer (viewer / viewer123)</button>
+        </div>
+      </div>
+
+      <div class="login-footer-link">
+        <a href="/status" target="_blank">Xem Trang Trạng thái Công khai (/status) không cần đăng nhập &rarr;</a>
+      </div>
+    </div>
+  </div>
+
   <div id="sidebarOverlay" class="sidebar-overlay hidden"></div>
 
-  <div class="app-shell">
+  <div id="appShell" class="app-shell hidden">
     <!-- Left Sidebar -->
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-brand">
@@ -19,7 +59,7 @@
           </svg>
         </div>
         <div>
-          <div class="brand-title">NetPulse <span class="ver-chip">v3.0</span></div>
+          <div class="brand-title">NetPulse <span class="ver-chip">v4.0</span></div>
           <div id="envModeBadge" class="brand-env">Local NOC</div>
         </div>
       </div>
@@ -51,27 +91,43 @@
           <span id="navAgentCount" class="nav-badge">0</span>
         </button>
 
-        <div class="nav-group-label">CHẨN ĐOÁN &amp; HỆ THỐNG</div>
+        <div class="nav-group-label">CHẨN ĐOÁN &amp; QUẢN TRỊ</div>
         <button class="nav-item" data-tab="tools">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
           <span>Công cụ Mạng</span>
         </button>
         <button class="nav-item" data-tab="alerts">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-          <span>Cảnh báo &amp; Báo cáo</span>
+          <span>Cảnh báo &amp; Audit</span>
           <span id="navAlertCount" class="nav-badge badge-danger-pill">0</span>
         </button>
-        <button class="nav-item" data-tab="settings">
+        <button class="nav-item admin-only" data-tab="settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
           <span>Cài đặt</span>
         </button>
+
+        <div class="nav-group-label">CỔNG CÔNG KHAI &amp; BÁO CÁO</div>
+        <a href="/status" target="_blank" class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Public Status (/status)</span>
+        </a>
+        <a href="/report" target="_blank" class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>Xuất Báo cáo PDF</span>
+        </a>
       </nav>
 
       <div class="sidebar-footer">
+        <div class="user-card">
+          <div>
+            <div id="userDisplayName" class="user-name">--</div>
+            <span id="userRoleBadge" class="role-chip">--</span>
+          </div>
+          <button id="btnLogout" class="btn btn-xs btn-danger">Thoát</button>
+        </div>
         <button id="btnThemeToggle" class="btn btn-secondary btn-block">
           <span id="themeLabel">Chế độ Sáng (Light)</span>
         </button>
-        <a href="/api/monitoring/export/devices.csv" class="btn btn-ghost btn-block" download>Xuất báo cáo CSV</a>
       </div>
     </aside>
 
@@ -84,13 +140,13 @@
           </button>
           <div>
             <h1 id="pageTitle">Tổng quan Hệ thống Mạng</h1>
-            <p id="pageSubtitle" class="subtitle">Trung tâm Giám sát &amp; Điều hành Mạng Thời gian thực (NOC)</p>
+            <p id="pageSubtitle" class="subtitle">Trung tâm Giám sát &amp; Điều hành Mạng Thời gian thực (SignalR Live)</p>
           </div>
         </div>
         <div class="topbar-actions">
-          <span class="live-pill"><span class="pulse-dot"></span><span id="lastUpdated">Đang kết nối...</span></span>
-          <button id="btnSweep" class="btn btn-secondary">Quét ngay</button>
-          <button id="btnOpenAdd" class="btn btn-primary">+ Thêm thiết bị</button>
+          <span class="live-pill"><span id="wsDot" class="pulse-dot"></span><span id="lastUpdated">Đang kết nối SignalR...</span></span>
+          <button id="btnSweep" class="btn btn-secondary admin-only">Quét ngay</button>
+          <button id="btnOpenAdd" class="btn btn-primary admin-only">+ Thêm thiết bị</button>
         </div>
       </header>
 
@@ -135,7 +191,7 @@
               <div class="panel-header">
                 <div>
                   <h2>Biểu đồ Độ trễ &amp; Độ giật (Latency RTT)</h2>
-                  <p id="chartSubtitle" class="panel-desc">Biến động độ trễ ms theo thời gian thực</p>
+                  <p id="chartSubtitle" class="panel-desc">Đẩy dữ liệu tức thời qua SignalR WebSocket</p>
                 </div>
                 <select id="chartDeviceSelect" class="input-sm"></select>
               </div>
@@ -171,14 +227,8 @@
                 <table class="data-table">
                   <thead>
                     <tr>
-                      <th>Trạng thái</th>
-                      <th>Thiết bị</th>
-                      <th>Host / IP</th>
-                      <th>Giao thức</th>
-                      <th>Độ trễ</th>
-                      <th>Jitter / Loss</th>
-                      <th>Độ mượt</th>
-                      <th>Uptime</th>
+                      <th>Trạng thái</th><th>Thiết bị</th><th>Host / IP</th><th>Giao thức</th>
+                      <th>Độ trễ</th><th>Jitter / Loss</th><th>Độ mượt</th><th>Uptime</th>
                     </tr>
                   </thead>
                   <tbody id="overviewDeviceBody">
@@ -192,9 +242,9 @@
               <div class="panel-header">
                 <div>
                   <h2>Cảnh báo gần nhất</h2>
-                  <p class="panel-desc">Phát hiện mất kết nối, jitter &amp; tải cao</p>
+                  <p class="panel-desc">Cập nhật tức thời qua SignalR</p>
                 </div>
-                <button id="btnAckAllQuick" class="btn btn-xs btn-secondary">ACK tất cả</button>
+                <button id="btnAckAllQuick" class="btn btn-xs btn-secondary admin-only">ACK tất cả</button>
               </div>
               <div id="overviewAlertsList" class="alerts-list">
                 <div class="empty-cell">Hệ thống ổn định — chưa có cảnh báo.</div>
@@ -222,7 +272,7 @@
               <div class="panel-header">
                 <div>
                   <h2>Bản đồ Sơ đồ Mạng Trực quan (Live Network Topology)</h2>
-                  <p class="panel-desc">Hiển thị kết nối thời gian thực từ Máy chủ NetPulse tới các thiết bị và Remote Agents — nhấn vào nút mạng để xem chi tiết</p>
+                  <p class="panel-desc">Hiển thị kết nối thời gian thực từ NetPulse Core tới Thiết bị &amp; Remote Agents — nhấn vào nút để xem chi tiết</p>
                 </div>
                 <div class="topo-legend-inline">
                   <span><i class="dot dot-online"></i>Online</span>
@@ -256,7 +306,7 @@
             <div class="panel-header">
               <div>
                 <h2>Quản lý Thiết bị &amp; Dịch vụ (Full CRUD)</h2>
-                <p class="panel-desc">Thêm, chỉnh sửa thông số, tạm dừng/tiếp tục, kiểm tra ngay hoặc xuất báo cáo CSV</p>
+                <p class="panel-desc">Thêm, chỉnh sửa, tạm dừng/tiếp tục (quyền Admin) và xuất báo cáo CSV / PDF</p>
               </div>
               <div class="filters">
                 <select id="groupFilter" class="input-sm"><option value="ALL">Tất cả nhóm</option></select>
@@ -268,22 +318,16 @@
                   <option value="Paused">Tạm dừng</option>
                 </select>
                 <input id="searchInput" type="text" class="input-sm" placeholder="Tìm tên / IP / nhóm..." />
-                <a href="/api/monitoring/export/devices.csv" class="btn btn-sm btn-secondary" download>Xuất CSV</a>
+                <a href="/api/monitoring/export/devices.csv" class="btn btn-sm btn-secondary" download>CSV</a>
+                <a href="/report" target="_blank" class="btn btn-sm btn-accent">PDF</a>
               </div>
             </div>
             <div class="table-wrap">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Trạng thái</th>
-                    <th>Tên thiết bị</th>
-                    <th>Host / IP</th>
-                    <th>Giao thức</th>
-                    <th>Độ trễ (Avg / Min-Max)</th>
-                    <th>Jitter / Loss</th>
-                    <th>Độ mượt</th>
-                    <th>Uptime</th>
-                    <th>Thao tác</th>
+                    <th>Trạng thái</th><th>Tên thiết bị</th><th>Host / IP</th><th>Giao thức</th>
+                    <th>Độ trễ (Avg / Min-Max)</th><th>Jitter / Loss</th><th>Độ mượt</th><th>Uptime</th><th>Thao tác</th>
                   </tr>
                 </thead>
                 <tbody id="deviceTableBody">
@@ -300,11 +344,11 @@
             <div class="panel-header">
               <div>
                 <h2>Quét Mạng LAN Tự Động (LAN Discovery &amp; Stability Scanner)</h2>
-                <p id="lanScanMeta" class="panel-desc">Tự động dò toàn bộ thiết bị chung Wi-Fi / LAN (.1 – .254), đọc bảng ARP lấy địa chỉ MAC, Hostname, đo Jitter &amp; Mất gói rồi thêm giám sát bằng 1 click</p>
+                <p id="lanScanMeta" class="panel-desc">Tự động dò toàn bộ thiết bị chung Wi-Fi / LAN (.1 – .254), đọc bảng ARP lấy MAC, Hostname &amp; Jitter</p>
               </div>
               <div class="filters">
                 <input id="lanSubnetInput" type="text" class="input-sm" placeholder="Subnet (tự động, VD: 192.168.1)" style="width:230px;" />
-                <button id="btnLanScan" class="btn btn-accent">Quét toàn bộ mạng LAN</button>
+                <button id="btnLanScan" class="btn btn-accent admin-only">Quét toàn bộ mạng LAN</button>
               </div>
             </div>
             <div id="lanCloudNotice" class="info-banner hidden">
@@ -314,45 +358,59 @@
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Địa chỉ IP</th>
-                    <th>Địa chỉ MAC</th>
-                    <th>Hostname</th>
-                    <th>Độ trễ TB</th>
-                    <th>Jitter</th>
-                    <th>Mất gói</th>
-                    <th>Đánh giá độ mượt</th>
-                    <th>Giám sát</th>
+                    <th>Địa chỉ IP</th><th>Địa chỉ MAC</th><th>Hostname</th><th>Độ trễ TB</th>
+                    <th>Jitter</th><th>Mất gói</th><th>Đánh giá độ mượt</th><th>Giám sát</th>
                   </tr>
                 </thead>
                 <tbody id="lanTableBody">
-                  <tr><td colspan="8" class="empty-cell">Nhấn nút <strong>"Quét toàn bộ mạng LAN"</strong> để phát hiện toàn bộ thiết bị đang dùng chung mạng.</td></tr>
+                  <tr><td colspan="8" class="empty-cell">Nhấn nút <strong>"Quét toàn bộ mạng LAN"</strong> (yêu cầu quyền Admin) để phát hiện các thiết bị chung mạng.</td></tr>
                 </tbody>
               </table>
             </div>
           </div>
         </section>
 
-        <!-- ================= TAB 5: REMOTE AGENTS ================= -->
+        <!-- ================= TAB 5: REMOTE AGENTS + HISTORY CHARTS ================= -->
         <section id="tab-agents" class="tab-view">
           <div class="panel">
             <div class="panel-header">
               <div>
                 <h2>Máy tính / Server Từ Xa (Remote Monitoring Agents)</h2>
-                <p class="panel-desc">Nhận trực tiếp % CPU, RAM (MB) và tốc độ băng thông thực RX/TX (KB/s) từ các máy chạy NetPulse Agent</p>
+                <p class="panel-desc">Nhấn vào thẻ bất kỳ để xem biểu đồ lịch sử CPU / RAM và Băng thông RX/TX thời gian thực bên dưới</p>
               </div>
+              <select id="agentHistorySelect" class="input-sm" style="min-width:210px;"></select>
             </div>
             <div class="agent-cmd-bar">
               <span class="cmd-label">Lệnh chạy Agent:</span>
               <code id="agentCmdText">dotnet run --project src/NetworkMonitoring.Agent -- --server http://localhost:5080 --name "May-Khac"</code>
               <button id="btnCopyAgentCmd" class="btn btn-xs btn-primary">Copy lệnh</button>
             </div>
+
+            <!-- Agent History Charts -->
+            <div id="agentChartsWrap" class="tools-grid hidden">
+              <div class="chart-box">
+                <div class="chart-mini-head">
+                  <strong>Biểu đồ CPU (%) &amp; RAM (%)</strong>
+                  <span id="agentCpuChartMeta" class="panel-desc">Xanh: CPU • Tím: RAM</span>
+                </div>
+                <canvas id="agentCpuRamChart" width="560" height="200"></canvas>
+              </div>
+              <div class="chart-box">
+                <div class="chart-mini-head">
+                  <strong>Biểu đồ Băng thông RX / TX (KB/s)</strong>
+                  <span id="agentNetChartMeta" class="panel-desc">Xanh lá: RX • Cam: TX</span>
+                </div>
+                <canvas id="agentNetChart" width="560" height="200"></canvas>
+              </div>
+            </div>
+
             <div id="agentsGrid" class="agents-grid">
-              <div class="empty-cell">Chưa có Remote Agent nào kết nối. Copy lệnh phía trên và chạy trên PC/Server Windows hoặc Linux để theo dõi CPU, RAM và băng thông trực tiếp!</div>
+              <div class="empty-cell">Chưa có Remote Agent nào kết nối. Copy lệnh phía trên và chạy trên PC/Server Windows hoặc Linux để xem CPU, RAM và băng thông trực tiếp!</div>
             </div>
           </div>
         </section>
 
-        <!-- ================= TAB 6: NETWORK DIAGNOSTIC TOOLS ================= -->
+        <!-- ================= TAB 6: NETWORK DIAGNOSTIC TOOLS (5-IN-1) ================= -->
         <section id="tab-tools" class="tab-view">
           <div class="tools-grid">
             <!-- Tool 1: Quick Probe -->
@@ -397,17 +455,53 @@
             </div>
           </div>
 
-          <!-- Tool 3: TCP Port Scanner -->
+          <!-- Tool 3 & 4: Traceroute + GeoIP -->
+          <div class="tools-grid" style="margin-top: 18px;">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>3. Traceroute (Đường đi gói tin qua từng Hop)</h2>
+                  <p id="traceMeta" class="panel-desc">Đo từng chặng định tuyến (TTL 1 → 16), địa chỉ IP, Hostname và độ trễ mỗi chặng</p>
+                </div>
+              </div>
+              <form id="tracerouteForm" class="tool-form">
+                <div class="form-row">
+                  <input id="traceHost" type="text" placeholder="VD: 8.8.8.8 hoặc google.com" required />
+                  <input id="traceMaxHops" type="number" value="15" min="1" max="30" style="width:76px;" title="Số Hop tối đa" />
+                  <button id="btnTrace" type="submit" class="btn btn-primary">Dò đường đi</button>
+                </div>
+              </form>
+              <div id="traceResult" class="tool-result-box">Nhập địa chỉ đích và nhấn "Dò đường đi" để xem các chặng router trung gian.</div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>4. Tra cứu GeoIP / Nhà mạng (ISP &amp; ASN)</h2>
+                  <p class="panel-desc">Xác định quốc gia, thành phố, nhà cung cấp dịch vụ (ISP), ASN và tọa độ máy chủ</p>
+                </div>
+              </div>
+              <form id="geoIpForm" class="tool-form">
+                <div class="form-row">
+                  <input id="geoIpHost" type="text" placeholder="VD: github.com, 1.1.1.1 hoặc 8.8.8.8" required />
+                  <button id="btnGeoIp" type="submit" class="btn btn-accent">Tra cứu GeoIP</button>
+                </div>
+              </form>
+              <div id="geoIpResult" class="tool-result-box">Nhập IP công cộng hoặc tên miền để tra cứu vị trí địa lý và nhà mạng lưu trữ máy chủ.</div>
+            </div>
+          </div>
+
+          <!-- Tool 5: TCP Port Scanner -->
           <div class="panel" style="margin-top: 18px;">
             <div class="panel-header">
               <div>
-                <h2>3. Quét Cổng Dịch vụ (TCP Port Scanner)</h2>
+                <h2>5. Quét Cổng Dịch vụ (TCP Port Scanner)</h2>
                 <p id="portScanMeta" class="panel-desc">Quét song song 18 cổng phổ biến (FTP, SSH, DNS, HTTP, HTTPS, SQL, MySQL, RDP, Redis...) hoặc nhập dải cổng tùy chỉnh</p>
               </div>
             </div>
             <form id="portScanForm" class="tool-form">
               <div class="form-row">
-                <input id="portScanHost" type="text" placeholder="IP hoặc tên miền (VD: 1.1.1.1 hoặc scanme.nmap.org)" required />
+                <input id="portScanHost" type="text" placeholder="IP hoặc tên miền (VD: 1.1.1.1)" required />
                 <input id="portScanPorts" type="text" placeholder="Để trống = 18 cổng chuẩn, hoặc VD: 22,53,80,443,8080" style="flex:1.2;" />
                 <button id="btnPortScan" type="submit" class="btn btn-primary">Quét cổng ngay</button>
               </div>
@@ -418,13 +512,13 @@
           </div>
         </section>
 
-        <!-- ================= TAB 7: ALERTS & EXPORT ================= -->
+        <!-- ================= TAB 7: ALERTS, AUDIT LOG & REPORTS ================= -->
         <section id="tab-alerts" class="tab-view">
           <div class="panel">
             <div class="panel-header">
               <div>
-                <h2>Nhật ký Cảnh báo &amp; Xuất Báo cáo Đồ án</h2>
-                <p class="panel-desc">Lọc theo mức độ nghiêm trọng, xác nhận xử lý (ACK) và tải file CSV tương thích Excel tiếng Việt</p>
+                <h2>Nhật ký Cảnh báo &amp; Xuất Báo cáo (CSV / PDF)</h2>
+                <p class="panel-desc">Lọc theo mức độ, xác nhận xử lý (ACK) và xuất báo cáo Excel CSV hoặc in Báo cáo PDF</p>
               </div>
               <div class="filters">
                 <select id="alertSeverityFilter" class="input-sm">
@@ -433,25 +527,47 @@
                   <option value="Warning">Warning (Trễ / Jitter / Tải cao)</option>
                   <option value="Info">Info (Khôi phục)</option>
                 </select>
-                <button id="btnAckAll" class="btn btn-sm btn-secondary">Xác nhận tất cả</button>
-                <a href="/api/monitoring/export/devices.csv" class="btn btn-sm btn-primary" download>Xuất CSV Thiết bị</a>
-                <a href="/api/monitoring/export/alerts.csv" class="btn btn-sm btn-accent" download>Xuất CSV Cảnh báo</a>
+                <button id="btnAckAll" class="btn btn-sm btn-secondary admin-only">Xác nhận tất cả</button>
+                <a href="/api/monitoring/export/devices.csv" class="btn btn-sm btn-secondary" download>CSV Thiết bị</a>
+                <a href="/api/monitoring/export/alerts.csv" class="btn btn-sm btn-secondary" download>CSV Cảnh báo</a>
+                <a href="/report" target="_blank" class="btn btn-sm btn-primary">In / Xuất Báo cáo PDF</a>
               </div>
             </div>
             <div id="alertsListFull" class="alerts-list alerts-list-tall">
               <div class="empty-cell">Chưa có cảnh báo nào.</div>
             </div>
           </div>
+
+          <!-- Audit Log (Admin Only) -->
+          <div class="panel admin-only" style="margin-top: 18px;">
+            <div class="panel-header">
+              <div>
+                <h2>Nhật ký Thao tác Quản trị (Audit Log — Chỉ Admin)</h2>
+                <p class="panel-desc">Ghi vết toàn bộ thao tác đăng nhập, thêm/sửa/xóa thiết bị, quét LAN, thay đổi cấu hình</p>
+              </div>
+              <button id="btnRefreshAudit" class="btn btn-xs btn-secondary">Làm mới Audit Log</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Thời gian</th><th>Người dùng</th><th>Quyền</th><th>Hành động</th><th>Đối tượng</th><th>Chi tiết</th><th>IP</th></tr>
+                </thead>
+                <tbody id="auditTableBody">
+                  <tr><td colspan="7" class="empty-cell">Đang tải nhật ký Audit Log...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </section>
 
-        <!-- ================= TAB 8: SETTINGS ================= -->
+        <!-- ================= TAB 8: SETTINGS (ADMIN ONLY) ================= -->
         <section id="tab-settings" class="tab-view">
           <div class="tools-grid">
             <div class="panel">
               <div class="panel-header">
                 <div>
-                  <h2>Cấu hình Hệ thống Giám sát</h2>
-                  <p class="panel-desc">Thay đổi chu kỳ quét và cảnh báo Webhook áp dụng ngay không cần khởi động lại máy chủ</p>
+                  <h2>Cấu hình Chu kỳ, Webhook &amp; Telegram Bot</h2>
+                  <p class="panel-desc">Áp dụng tức thì không cần khởi động lại máy chủ (lưu data/settings.json)</p>
                 </div>
               </div>
               <form id="settingsForm" class="settings-form">
@@ -464,29 +580,38 @@
                   </label>
                 </div>
 
+                <div class="settings-divider">Kênh Cảnh báo 1: Discord / Slack / Custom Webhook</div>
                 <label class="checkbox-row">
                   <input id="setWebhookEnabled" type="checkbox" />
-                  <span>Bật gửi cảnh báo tự động qua Webhook (Discord / Slack / Custom HTTP POST)</span>
+                  <span>Bật gửi cảnh báo tự động qua Webhook</span>
                 </label>
-
                 <label>Webhook URL
                   <input id="setWebhookUrl" type="url" placeholder="https://discord.com/api/webhooks/..." />
                 </label>
 
+                <div class="settings-divider">Kênh Cảnh báo 2: Telegram Bot (Nhận tin nhắn về điện thoại)</div>
+                <label class="checkbox-row">
+                  <input id="setTgEnabled" type="checkbox" />
+                  <span>Bật gửi cảnh báo trực tiếp qua Telegram Bot</span>
+                </label>
                 <div class="form-grid-2">
-                  <label class="checkbox-row">
-                    <input id="setNotifyWarn" type="checkbox" checked />
-                    <span>Gửi thông báo mức Warning</span>
+                  <label>Telegram Bot Token (@BotFather)
+                    <input id="setTgToken" type="text" placeholder="123456789:ABCdefGHI..." />
                   </label>
-                  <label class="checkbox-row">
-                    <input id="setNotifyRec" type="checkbox" checked />
-                    <span>Gửi thông báo khi Khôi phục (Recovered)</span>
+                  <label>Telegram Chat ID (@userinfobot)
+                    <input id="setTgChatId" type="text" placeholder="VD: 987654321" />
                   </label>
+                </div>
+
+                <div class="form-grid-2">
+                  <label class="checkbox-row"><input id="setNotifyWarn" type="checkbox" checked /><span>Gửi thông báo mức Warning</span></label>
+                  <label class="checkbox-row"><input id="setNotifyRec" type="checkbox" checked /><span>Gửi thông báo khi Khôi phục</span></label>
                 </div>
 
                 <div class="form-actions">
                   <button type="submit" class="btn btn-primary">Lưu cấu hình</button>
                   <button type="button" id="btnTestWebhook" class="btn btn-secondary">Gửi thử Webhook</button>
+                  <button type="button" id="btnTestTelegram" class="btn btn-accent">Gửi thử Telegram</button>
                 </div>
               </form>
             </div>
@@ -494,20 +619,21 @@
             <div class="panel">
               <div class="panel-header">
                 <div>
-                  <h2>Thông tin Hệ thống &amp; Tài liệu API</h2>
-                  <p class="panel-desc">Tóm tắt nhanh các endpoint RESTful phục vụ bảo vệ đồ án</p>
+                  <h2>Kiến trúc &amp; Danh sách API v4.0</h2>
+                  <p class="panel-desc">Tóm tắt các cổng thời gian thực, bảo mật RBAC &amp; công cụ chẩn đoán</p>
                 </div>
               </div>
               <div class="api-doc-list">
-                <div class="api-row"><span class="method get">GET</span><code>/api/monitoring/summary</code><span>Tổng hợp KPI, SLA, thiết bị, NIC, Agents</span></div>
-                <div class="api-row"><span class="method post">POST</span><code>/api/devices</code><span>Thêm thiết bị mới &amp; quét kiểm tra ngay</span></div>
-                <div class="api-row"><span class="method put">PUT</span><code>/api/devices/{id}</code><span>Chỉnh sửa cấu hình thiết bị</span></div>
-                <div class="api-row"><span class="method post">POST</span><code>/api/devices/{id}/toggle</code><span>Tạm dừng / Tiếp tục giám sát</span></div>
-                <div class="api-row"><span class="method post">POST</span><code>/api/monitoring/lan-scan</code><span>Quét 254 IP LAN + ARP MAC</span></div>
+                <div class="api-row"><span class="method post">WS</span><code>/hubs/monitoring</code><span>SignalR WebSocket Real-Time Push</span></div>
+                <div class="api-row"><span class="method post">POST</span><code>/api/auth/login &amp; /logout</code><span>Cookie Auth + RBAC (Admin / Viewer)</span></div>
+                <div class="api-row"><span class="method get">GET</span><code>/api/audit</code><span>Nhật ký thao tác quản trị (Admin)</span></div>
+                <div class="api-row"><span class="method get">GET</span><code>/status &amp; /api/public/status</code><span>Trang trạng thái công khai (không cần login)</span></div>
+                <div class="api-row"><span class="method get">GET</span><code>/report &amp; /export/*.csv</code><span>Xuất Báo cáo PDF &amp; Excel CSV</span></div>
+                <div class="api-row"><span class="method post">POST</span><code>/api/monitoring/traceroute</code><span>Dò đường đi gói tin qua từng Hop</span></div>
+                <div class="api-row"><span class="method post">POST</span><code>/api/monitoring/geoip</code><span>Tra cứu vị trí địa lý, ISP &amp; ASN</span></div>
                 <div class="api-row"><span class="method post">POST</span><code>/api/monitoring/port-scan</code><span>Quét cổng dịch vụ TCP mở</span></div>
-                <div class="api-row"><span class="method post">POST</span><code>/api/monitoring/dns-ssl</code><span>Phân giải DNS &amp; kiểm tra SSL/TLS</span></div>
-                <div class="api-row"><span class="method post">POST</span><code>/api/agents/heartbeat</code><span>Tiếp nhận CPU/RAM/RX/TX từ Agent</span></div>
-                <div class="api-row"><span class="method get">GET</span><code>/api/monitoring/export/*.csv</code><span>Xuất báo cáo Excel CSV (UTF-8)</span></div>
+                <div class="api-row"><span class="method post">POST</span><code>/api/monitoring/dns-ssl</code><span>Phân giải DNS &amp; chứng chỉ SSL/TLS</span></div>
+                <div class="api-row"><span class="method post">POST</span><code>/api/monitoring/settings/test-telegram</code><span>Kiểm thử gửi tin nhắn Telegram Bot</span></div>
               </div>
             </div>
           </div>
@@ -565,6 +691,6 @@
   <!-- Toast Container -->
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="js/app.js?v=3.0"></script>
+  <script src="js/app.js?v=4.0"></script>
 </body>
 </html>

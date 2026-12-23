@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NetworkMonitoring.Web.Models;
 using NetworkMonitoring.Web.Services;
@@ -6,22 +8,28 @@ namespace NetworkMonitoring.Web.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class DevicesController : ControllerBase
 {
     private readonly IDataStore _store;
     private readonly MonitoringBackgroundService _worker;
+    private readonly IRealtimeBroadcaster _broadcaster;
+    private readonly IAuditLogService _auditLog;
 
-    public DevicesController(IDataStore store, MonitoringBackgroundService worker)
+    public DevicesController(
+        IDataStore store,
+        MonitoringBackgroundService worker,
+        IRealtimeBroadcaster broadcaster,
+        IAuditLogService auditLog)
     {
         _store = store;
         _worker = worker;
+        _broadcaster = broadcaster;
+        _auditLog = auditLog;
     }
 
     [HttpGet]
-    public ActionResult<IReadOnlyList<Device>> GetAll()
-    {
-        return Ok(_store.GetDevices());
-    }
+    public ActionResult<IReadOnlyList<Device>> GetAll() => Ok(_store.GetDevices());
 
     [HttpGet("{id}")]
     public ActionResult<Device> GetById(string id)
@@ -31,17 +39,14 @@ public class DevicesController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<Device>> Create([FromBody] CreateDeviceRequest request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Host))
-        {
             return BadRequest(new { message = "Name and Host are required." });
-        }
 
         if (request.Protocol == MonitorProtocol.TCP && (request.Port is null or < 1 or > 65535))
-        {
             return BadRequest(new { message = "TCP protocol requires a valid port (1-65535)." });
-        }
 
         var device = new Device
         {
@@ -58,42 +63,51 @@ public class DevicesController : ControllerBase
         };
 
         var created = _store.AddDevice(device);
+        LogAudit("CREATE_DEVICE", created.Name, $"Thêm thiết bị {created.Host} ({created.Protocol})");
 
         if (created.Enabled)
         {
             await _worker.CheckSingleDeviceAsync(created, ct);
             created = _store.GetDevice(created.Id) ?? created;
         }
+        else
+        {
+            await _broadcaster.BroadcastSummaryAsync(ct);
+        }
 
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
     [HttpPut("{id}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<Device>> Update(string id, [FromBody] CreateDeviceRequest request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Host))
-        {
             return BadRequest(new { message = "Name and Host are required." });
-        }
 
         if (request.Protocol == MonitorProtocol.TCP && (request.Port is null or < 1 or > 65535))
-        {
             return BadRequest(new { message = "TCP protocol requires a valid port (1-65535)." });
-        }
 
         var updated = _store.UpdateDevice(id, request);
         if (updated is null) return NotFound(new { message = "Device not found" });
+
+        LogAudit("UPDATE_DEVICE", updated.Name, $"Cập nhật cấu hình {updated.Host} ({updated.Protocol})");
 
         if (updated.Enabled)
         {
             await _worker.CheckSingleDeviceAsync(updated, ct);
             updated = _store.GetDevice(id) ?? updated;
         }
+        else
+        {
+            await _broadcaster.BroadcastSummaryAsync(ct);
+        }
 
         return Ok(updated);
     }
 
     [HttpPost("{id}/toggle")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<Device>> Toggle(string id, CancellationToken ct)
     {
         var current = _store.GetDevice(id);
@@ -102,22 +116,35 @@ public class DevicesController : ControllerBase
         var updated = _store.SetDeviceEnabled(id, !current.Enabled);
         if (updated is null) return NotFound();
 
+        LogAudit("TOGGLE_DEVICE", updated.Name, updated.Enabled ? "Tiếp tục giám sát" : "Tạm dừng giám sát");
+
         if (updated.Enabled)
         {
             await _worker.CheckSingleDeviceAsync(updated, ct);
             updated = _store.GetDevice(id) ?? updated;
+        }
+        else
+        {
+            await _broadcaster.BroadcastSummaryAsync(ct);
         }
 
         return Ok(updated);
     }
 
     [HttpDelete("{id}")]
-    public IActionResult Delete(string id)
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Delete(string id, CancellationToken ct)
     {
-        return _store.DeleteDevice(id) ? NoContent() : NotFound(new { message = "Device not found" });
+        var existing = _store.GetDevice(id);
+        if (!_store.DeleteDevice(id)) return NotFound(new { message = "Device not found" });
+
+        LogAudit("DELETE_DEVICE", existing?.Name ?? id, $"Xóa thiết bị {existing?.Host}");
+        await _broadcaster.BroadcastSummaryAsync(ct);
+        return NoContent();
     }
 
     [HttpPost("{id}/check")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<CheckResult>> CheckNow(string id, CancellationToken ct)
     {
         var device = _store.GetDevice(id);
@@ -134,5 +161,13 @@ public class DevicesController : ControllerBase
         if (device is null) return NotFound(new { message = "Device not found" });
 
         return Ok(_store.GetDeviceHistory(id, limit));
+    }
+
+    private void LogAudit(string action, string target, string details)
+    {
+        var user = User.FindFirstValue(ClaimTypes.Name) ?? "admin";
+        var role = User.FindFirstValue(ClaimTypes.Role) ?? "Admin";
+        var ip = HttpContext.Connection.RemoteIpAddress?.MapToIPv4().ToString() ?? "-";
+        _auditLog.Log(user, role, action, target, details, ip);
     }
 }

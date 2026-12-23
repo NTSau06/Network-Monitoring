@@ -1,4 +1,6 @@
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.SignalR;
+using NetworkMonitoring.Web.Hubs;
 using NetworkMonitoring.Web.Models;
 
 namespace NetworkMonitoring.Web.Services;
@@ -8,17 +10,20 @@ public class AlertService
     private readonly IDataStore _store;
     private readonly ISettingsService _settingsService;
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IHubContext<MonitoringHub> _hubContext;
     private readonly ILogger<AlertService> _logger;
 
     public AlertService(
         IDataStore store,
         ISettingsService settingsService,
         IHttpClientFactory httpClientFactory,
+        IHubContext<MonitoringHub> hubContext,
         ILogger<AlertService> logger)
     {
         _store = store;
         _settingsService = settingsService;
         _httpClientFactory = httpClientFactory;
+        _hubContext = hubContext;
         _logger = logger;
     }
 
@@ -88,10 +93,30 @@ public class AlertService
             Host = Environment.MachineName,
             Severity = AlertSeverity.Info,
             Title = "Test Webhook Notification",
-            Message = "Kết nối Webhook từ NetPulse Network Monitor hoạt động thành công!"
+            Message = "Kết nối Webhook từ NetPulse NOC v4.0 hoạt động thành công!"
         };
 
         return await SendWebhookInternalAsync(uri.ToString(), testAlert, ct);
+    }
+
+    public async Task<(bool Ok, string Message)> TestTelegramAsync(string botToken, string chatId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(botToken) || string.IsNullOrWhiteSpace(chatId))
+        {
+            return (false, "Vui lòng nhập đầy đủ Telegram Bot Token và Chat ID.");
+        }
+
+        var testAlert = new AlertEvent
+        {
+            DeviceId = "test-tg",
+            DeviceName = "NetPulse NOC v4.0",
+            Host = Environment.MachineName,
+            Severity = AlertSeverity.Info,
+            Title = "Test Telegram Bot Alert",
+            Message = "Xin chào! Kênh cảnh báo Telegram Bot từ NetPulse Network Monitor đã kết nối thành công."
+        };
+
+        return await SendTelegramInternalAsync(botToken.Trim(), chatId.Trim(), testAlert, ct);
     }
 
     private AlertEvent CreateAlert(string deviceId, string deviceName, string host, AlertSeverity severity, string title, string message)
@@ -110,16 +135,26 @@ public class AlertService
         _store.AddAlert(alert);
         _logger.LogInformation("[ALERT:{Severity}] {Title} - {Message}", severity, title, message);
 
-        var settings = _settingsService.GetSettings();
-        if (settings.WebhookEnabled && !string.IsNullOrWhiteSpace(settings.WebhookUrl))
+        // Push real-time alert via SignalR
+        _ = Task.Run(async () =>
         {
-            var shouldSend = severity == AlertSeverity.Critical
-                || (severity == AlertSeverity.Warning && settings.NotifyOnWarning)
-                || (severity == AlertSeverity.Info && settings.NotifyOnRecovery);
+            try { await _hubContext.Clients.All.SendAsync("AlertTriggered", alert); } catch { }
+        });
 
-            if (shouldSend)
+        var settings = _settingsService.GetSettings();
+        var shouldSend = severity == AlertSeverity.Critical
+            || (severity == AlertSeverity.Warning && settings.NotifyOnWarning)
+            || (severity == AlertSeverity.Info && settings.NotifyOnRecovery);
+
+        if (shouldSend)
+        {
+            if (settings.WebhookEnabled && !string.IsNullOrWhiteSpace(settings.WebhookUrl))
             {
                 _ = Task.Run(() => SendWebhookInternalAsync(settings.WebhookUrl, alert, CancellationToken.None));
+            }
+            if (settings.TelegramEnabled && !string.IsNullOrWhiteSpace(settings.TelegramBotToken) && !string.IsNullOrWhiteSpace(settings.TelegramChatId))
+            {
+                _ = Task.Run(() => SendTelegramInternalAsync(settings.TelegramBotToken, settings.TelegramChatId, alert, CancellationToken.None));
             }
         }
 
@@ -141,7 +176,6 @@ public class AlertService
             };
             var formatted = $"{icon} **[{alert.Severity}] {alert.Title}**\n{alert.Message}\nHost: `{alert.Host}` • UTC: {alert.CreatedAtUtc:yyyy-MM-dd HH:mm:ss}";
 
-            // Compatible with Discord ("content"), Slack ("text"), and generic webhook receivers
             var payload = new
             {
                 content = formatted,
@@ -165,6 +199,41 @@ public class AlertService
         {
             _logger.LogWarning(ex, "Webhook dispatch failed for {Url}", url);
             return (false, $"Lỗi gửi Webhook: {ex.GetBaseException().Message}");
+        }
+    }
+
+    private async Task<(bool Ok, string Message)> SendTelegramInternalAsync(string botToken, string chatId, AlertEvent alert, CancellationToken ct)
+    {
+        try
+        {
+            var client = _httpClientFactory.CreateClient("NetworkProbe");
+            client.Timeout = TimeSpan.FromSeconds(6);
+
+            var icon = alert.Severity switch
+            {
+                AlertSeverity.Critical => "🔴",
+                AlertSeverity.Warning => "🟠",
+                _ => "🟢"
+            };
+
+            var text = $"{icon} [{alert.Severity}] {alert.Title}\n" +
+                       $"{alert.Message}\n" +
+                       $"Host: {alert.Host}\n" +
+                       $"Thời gian (UTC): {alert.CreatedAtUtc:yyyy-MM-dd HH:mm:ss}";
+
+            var url = $"https://api.telegram.org/bot{botToken}/sendMessage";
+            using var res = await client.PostAsJsonAsync(url, new { chat_id = chatId, text }, ct);
+            if (res.IsSuccessStatusCode)
+            {
+                return (true, "Gửi thông báo Telegram Bot thành công!");
+            }
+            var body = await res.Content.ReadAsStringAsync(ct);
+            return (false, $"Telegram API lỗi HTTP {(int)res.StatusCode}: {body}");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Telegram dispatch failed");
+            return (false, $"Lỗi gửi Telegram: {ex.GetBaseException().Message}");
         }
     }
 }

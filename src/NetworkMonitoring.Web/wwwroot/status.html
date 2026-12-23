@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetPulse Status — Trang Trạng thái Dịch vụ Công khai</title>
+  <style>
+    :root {
+      --bg: #070d19;
+      --surface: #0f172a;
+      --surface-2: #1e293b;
+      --border: #27344a;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --online: #10b981;
+      --warning: #f59e0b;
+      --offline: #ef4444;
+      --primary: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(ellipse at top, #13223b, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 28px 20px 60px; }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #0284c7, #6366f1);
+      display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800;
+    }
+    .brand h1 { font-size: 1.2rem; }
+    .brand p { font-size: 0.78rem; color: var(--muted); }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 9px;
+      text-decoration: none; font-size: 0.84rem; font-weight: 600;
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    }
+    .btn:hover { border-color: var(--primary); color: var(--primary); }
+
+    .hero {
+      border-radius: 16px; padding: 24px 26px; margin-bottom: 24px;
+      display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(15, 23, 42, 0.92));
+    }
+    .hero.Degraded {
+      border-color: rgba(245, 158, 11, 0.5);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(15, 23, 42, 0.92));
+    }
+    .hero.Outage {
+      border-color: rgba(239, 68, 68, 0.55);
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.24), rgba(15, 23, 42, 0.92));
+    }
+    .hero-left { display: flex; align-items: center; gap: 16px; }
+    .status-orb {
+      width: 18px; height: 18px; border-radius: 50%; background: var(--online);
+      box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.22);
+    }
+    .hero.Degraded .status-orb { background: var(--warning); box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.25); }
+    .hero.Outage .status-orb { background: var(--offline); box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.25); }
+    .hero h2 { font-size: 1.25rem; }
+    .hero-sub { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+    .sla-big { text-align: right; }
+    .sla-big strong { display: block; font-size: 1.85rem; color: var(--online); }
+    .sla-big span { font-size: 0.76rem; color: var(--muted); }
+
+    .section-title { font-size: 0.95rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin: 22px 0 12px; }
+    .services-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+    }
+    .svc-row { padding: 16px 20px; border-bottom: 1px solid rgba(51, 65, 85, 0.5); }
+    .svc-row:last-child { border-bottom: none; }
+    .svc-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .svc-name { font-weight: 700; font-size: 0.96rem; }
+    .svc-meta { font-size: 0.76rem; color: var(--muted); margin-left: 8px; }
+    .svc-right { display: flex; align-items: center; gap: 12px; font-size: 0.82rem; }
+    .pill {
+      padding: 2px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700;
+    }
+    .pill-Online { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+    .pill-Warning { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .pill-Offline { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+    .pill-Unknown { background: rgba(148, 163, 184, 0.16); color: #94a3b8; }
+
+    .bars { display: grid; grid-template-columns: repeat(30, 1fr); gap: 3px; height: 28px; }
+    .bar { border-radius: 3px; background: #1e293b; transition: transform 0.12s; cursor: default; }
+    .bar:hover { transform: scaleY(1.15); }
+    .bar.Online { background: #10b981; }
+    .bar.Warning { background: #f59e0b; }
+    .bar.Offline { background: #ef4444; }
+    .bars-caption { display: flex; justify-content: space-between; font-size: 0.71rem; color: #64748b; margin-top: 5px; }
+
+    .incident-item {
+      background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--warning);
+      border-radius: 10px; padding: 12px 16px; margin-bottom: 10px;
+    }
+    .incident-item.Critical { border-left-color: var(--offline); }
+    .incident-item.Info { border-left-color: var(--online); }
+    .inc-top { display: flex; justify-content: space-between; gap: 8px; font-size: 0.86rem; font-weight: 700; }
+    .inc-msg { font-size: 0.81rem; color: var(--muted); margin-top: 4px; }
+
+    .footer { text-align: center; font-size: 0.78rem; color: #64748b; margin-top: 34px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">NP</div>
+        <div>
+          <h1>NetPulse Public Status Page</h1>
+          <p id="statusClock">Đang tải trạng thái hệ thống...</p>
+        </div>
+      </div>
+      <a href="/" class="btn">Vào cổng quản trị NOC &rarr;</a>
+    </header>
+
+    <section id="heroBanner" class="hero">
+      <div class="hero-left">
+        <div class="status-orb"></div>
+        <div>
+          <h2 id="overallTitle">Đang kiểm tra trạng thái dịch vụ...</h2>
+          <p id="overallSub" class="hero-sub">Cập nhật tự động mỗi 15 giây</p>
+        </div>
+      </div>
+      <div class="sla-big">
+        <strong id="overallUptime">--%</strong>
+        <span>SLA Uptime toàn hệ thống</span>
+      </div>
+    </section>
+
+    <h3 class="section-title">Trạng thái Dịch vụ (30 mẫu gần nhất)</h3>
+    <section id="servicesContainer" class="services-card">
+      <div class="svc-row" style="text-align:center;color:#94a3b8;">Đang tải danh sách dịch vụ...</div>
+    </section>
+
+    <h3 class="section-title">Nhật ký Sự cố &amp; Khôi phục gần đây</h3>
+    <section id="incidentsContainer">
+      <div style="text-align:center;color:#94a3b8;padding:18px;">Chưa có sự cố nào được ghi nhận.</div>
+    </section>
+
+    <footer class="footer">
+      Powered by <strong>NetPulse NOC v4.0</strong> • Trang trạng thái công khai không yêu cầu đăng nhập
+    </footer>
+  </div>
+
+  <script>
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" })[m]);
+    const fmt = (iso) => iso ? new Date(iso).toLocaleString("vi-VN", { hour12: false }) : "-";
+
+    async function loadStatus() {
+      try {
+        const res = await fetch("/api/public/status");
+        const d = await res.json();
+
+        const hero = document.getElementById("heroBanner");
+        hero.className = `hero ${d.overallStatus}`;
+        document.getElementById("overallTitle").textContent = d.overallMessage;
+        document.getElementById("overallSub").textContent =
+          `${d.onlineServices}/${d.totalServices} dịch vụ Online • ${d.degradedServices} Cảnh báo • ${d.outageServices} Gián đoạn`;
+        document.getElementById("overallUptime").textContent = `${d.overallUptimePercent}%`;
+        document.getElementById("statusClock").textContent = `Cập nhật lúc ${fmt(d.serverTimeUtc)} (tự làm mới mỗi 15s)`;
+
+        const svcBox = document.getElementById("servicesContainer");
+        if (!d.services.length) {
+          svcBox.innerHTML = `<div class="svc-row" style="text-align:center;color:#94a3b8;">Chưa có dịch vụ nào được cấu hình.</div>`;
+        } else {
+          svcBox.innerHTML = d.services.map(s => {
+            const bars = [];
+            const hist = s.historyBars || [];
+            const padCount = Math.max(0, 30 - hist.length);
+            for (let i = 0; i < padCount; i++) {
+              bars.push(`<div class="bar" title="Chưa có dữ liệu"></div>`);
+            }
+            hist.slice(-30).forEach(b => {
+              const tip = `${fmt(b.timestampUtc)} | ${b.status}${b.latencyMs != null ? " (" + b.latencyMs + " ms)" : ""}`;
+              bars.push(`<div class="bar ${b.status}" title="${esc(tip)}"></div>`);
+            });
+
+            return `
+              <div class="svc-row">
+                <div class="svc-head">
+                  <div>
+                    <span class="svc-name">${esc(s.name)}</span>
+                    <span class="svc-meta">${esc(s.group)} • ${esc(s.protocol)}</span>
+                  </div>
+                  <div class="svc-right">
+                    <span style="color:#94a3b8">${s.lastLatencyMs != null ? s.lastLatencyMs + " ms" : "-"}</span>
+                    <strong>${s.uptimePercent}%</strong>
+                    <span class="pill pill-${s.status}">${esc(s.status)}</span>
+                  </div>
+                </div>
+                <div class="bars">${bars.join("")}</div>
+                <div class="bars-caption"><span>30 lần đo gần nhất</span><span>Chất lượng: ${esc(s.qualityLabel)}</span><span>Hiện tại</span></div>
+              </div>
+            `;
+          }).join("");
+        }
+
+        const incBox = document.getElementById("incidentsContainer");
+        if (!d.recentIncidents || !d.recentIncidents.length) {
+          incBox.innerHTML = `<div class="incident-item Info"><div class="inc-top"><span>Không có sự cố nào gần đây</span></div><div class="inc-msg">Tất cả dịch vụ vận hành ổn định.</div></div>`;
+        } else {
+          incBox.innerHTML = d.recentIncidents.map(a => `
+            <div class="incident-item ${a.severity}">
+              <div class="inc-top">
+                <span>[${esc(a.severity)}] ${esc(a.title)}</span>
+                <span style="font-weight:400;font-size:0.76rem;color:#94a3b8">${fmt(a.createdAtUtc)}</span>
+              </div>
+              <div class="inc-msg">${esc(a.message)}</div>
+            </div>
+          `).join("");
+        }
+      } catch (err) {
+        document.getElementById("overallTitle").textContent = "Không thể kết nối máy chủ trạng thái";
+      }
+    }
+
+    loadStatus();
+    setInterval(loadStatus, 15000);
+  </script>
+</body>
+</html>

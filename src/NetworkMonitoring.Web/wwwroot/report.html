@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo cáo SLA Giám sát Mạng — NetPulse NOC v4.0</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #e2e8f0;
+      color: #0f172a;
+      line-height: 1.45;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .toolbar {
+      background: #0f172a; color: #f8fafc; padding: 12px 24px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      position: sticky; top: 0; z-index: 10;
+    }
+    .btn {
+      border: none; border-radius: 8px; padding: 8px 16px; font-size: 0.86rem; font-weight: 600;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary { background: #0284c7; color: #fff; }
+    .btn-secondary { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+
+    .sheet {
+      max-width: 940px; margin: 24px auto 40px; background: #ffffff;
+      border-radius: 10px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+      padding: 36px 40px;
+    }
+    .report-header {
+      background: #0f172a; color: #ffffff; border-radius: 10px;
+      padding: 22px 26px; border-bottom: 5px solid #0284c7;
+      display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .report-header h1 { font-size: 1.45rem; }
+    .report-header p { font-size: 0.84rem; color: #cbd5e1; margin-top: 4px; }
+    .report-meta { text-align: right; font-size: 0.8rem; color: #94a3b8; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 24px; }
+    .kpi {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-top: 3px solid #0284c7;
+      border-radius: 8px; padding: 10px 12px;
+    }
+    .kpi.ok { border-top-color: #10b981; }
+    .kpi.warn { border-top-color: #f59e0b; }
+    .kpi.err { border-top-color: #ef4444; }
+    .kpi span { display: block; font-size: 0.72rem; color: #64748b; }
+    .kpi strong { font-size: 1.25rem; color: #0f172a; }
+
+    h2 {
+      font-size: 1.05rem; color: #0f172a; border-bottom: 2px solid #0284c7;
+      padding-bottom: 5px; margin: 22px 0 12px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-bottom: 16px; }
+    th { background: #0f172a; color: #ffffff; text-align: left; padding: 8px 9px; font-weight: 600; }
+    td { padding: 7px 9px; border-bottom: 1px solid #e2e8f0; }
+    tr:nth-child(even) td { background: #f8fafc; }
+
+    .tag { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+    .tag-Online, .tag-Info { background: #d1fae5; color: #065f46; }
+    .tag-Warning { background: #fef3c7; color: #92400e; }
+    .tag-Offline, .tag-Critical { background: #fee2e2; color: #991b1b; }
+    .tag-Unknown, .tag-Paused { background: #e2e8f0; color: #475569; }
+
+    .foot-note { margin-top: 26px; padding-top: 12px; border-top: 1px solid #cbd5e1; font-size: 0.76rem; color: #64748b; display: flex; justify-content: space-between; }
+
+    @media print {
+      body { background: #fff; }
+      .toolbar { display: none !important; }
+      .sheet { box-shadow: none; margin: 0; padding: 12px; max-width: 100%; }
+      @page { size: A4 landscape; margin: 12mm; }
+    }
+    @media (max-width: 760px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div><strong>Bản xem trước Báo cáo PDF — NetPulse NOC v4.0</strong></div>
+    <div style="display:flex;gap:8px;">
+      <a href="/" class="btn btn-secondary">&larr; Quay lại Dashboard</a>
+      <button onclick="window.print()" class="btn btn-primary">In / Lưu thành PDF</button>
+    </div>
+  </div>
+
+  <main class="sheet">
+    <div class="report-header">
+      <div>
+        <h1>BÁO CÁO TỔNG HỢP GIÁM SÁT MẠNG &amp; SLA</h1>
+        <p>Hệ thống NetPulse Network Operations Center (v4.0)</p>
+      </div>
+      <div class="report-meta">
+        <div id="repTime">Thời điểm xuất: --</div>
+        <div id="repUser">Người xuất: --</div>
+      </div>
+    </div>
+
+    <div id="authErr" style="display:none;padding:24px;text-align:center;background:#fee2e2;color:#991b1b;border-radius:8px;margin-bottom:18px;">
+      Bạn chưa đăng nhập. Vui lòng <a href="/">đăng nhập vào Dashboard</a> trước khi xuất báo cáo PDF.
+    </div>
+
+    <section id="reportBody">
+      <div class="kpi-grid">
+        <div class="kpi"><span>Tổng thiết bị</span><strong id="kTotal">0</strong></div>
+        <div class="kpi ok"><span>Online</span><strong id="kOnline">0</strong></div>
+        <div class="kpi warn"><span>Warning</span><strong id="kWarn">0</strong></div>
+        <div class="kpi err"><span>Offline</span><strong id="kOff">0</strong></div>
+        <div class="kpi ok"><span>SLA Uptime TB</span><strong id="kSla">100%</strong></div>
+        <div class="kpi"><span>Độ trễ / Jitter TB</span><strong id="kLat">0 ms</strong></div>
+      </div>
+
+      <h2>1. Bảng hiệu năng &amp; SLA Thiết bị Mạng</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Tên thiết bị</th><th>Nhóm</th><th>Host / IP</th><th>Giao thức</th>
+            <th>Trạng thái</th><th>Avg / Min-Max (ms)</th><th>Jitter / Loss</th><th>Độ mượt</th><th>Uptime SLA</th>
+          </tr>
+        </thead>
+        <tbody id="devRows"></tbody>
+      </table>
+
+      <h2>2. Tài nguyên Máy tính / Server Từ xa (Remote Agents)</h2>
+      <table>
+        <thead>
+          <tr><th>Tên máy</th><th>IP / OS</th><th>Trạng thái</th><th>CPU %</th><th>RAM</th><th>RX / TX (KB/s)</th></tr>
+        </thead>
+        <tbody id="agentRows"></tbody>
+      </table>
+
+      <h2>3. Nhật ký Sự cố &amp; Cảnh báo gần nhất</h2>
+      <table>
+        <thead>
+          <tr><th>Thời gian</th><th>Mức độ</th><th>Thiết bị / Host</th><th>Nội dung cảnh báo</th><th>Trạng thái</th></tr>
+        </thead>
+        <tbody id="alertRows"></tbody>
+      </table>
+
+      <div class="foot-note">
+        <span>Tạo tự động bởi NetPulse Network Monitoring v4.0</span>
+        <span id="repMode">Chế độ vận hành: --</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" })[m]);
+    const fmt = (iso) => iso ? new Date(iso).toLocaleString("vi-VN", { hour12: false }) : "-";
+
+    (async () => {
+      const meRes = await fetch("/api/auth/me");
+      const me = await meRes.json();
+      if (!me.authenticated) {
+        document.getElementById("authErr").style.display = "block";
+        document.getElementById("reportBody").style.display = "none";
+        return;
+      }
+
+      const res = await fetch("/api/monitoring/summary");
+      const d = await res.json();
+
+      document.getElementById("repTime").textContent = `Thời điểm xuất: ${fmt(d.serverTimeUtc)}`;
+      document.getElementById("repUser").textContent = `Người xuất: ${me.displayName} (${me.role})`;
+      document.getElementById("repMode").textContent = `Chế độ: ${d.cloudMode ? "Cloud Docker" : "Local LAN"} | Chu kỳ quét: ${d.checkIntervalSeconds}s`;
+
+      document.getElementById("kTotal").textContent = d.totalDevices;
+      document.getElementById("kOnline").textContent = d.onlineCount;
+      document.getElementById("kWarn").textContent = d.warningCount;
+      document.getElementById("kOff").textContent = d.offlineCount;
+      document.getElementById("kSla").textContent = `${d.averageUptimePercent}%`;
+      document.getElementById("kLat").textContent = `${d.averageLatencyMs} / ${d.averageJitterMs} ms`;
+
+      document.getElementById("devRows").innerHTML = (d.devices || []).map(x => {
+        const st = x.enabled ? x.status : "Paused";
+        const lat = x.lastLatencyMs != null ? `${x.lastLatencyMs}${x.lastMinLatencyMs != null ? ` (${x.lastMinLatencyMs}-${x.lastMaxLatencyMs})` : ""}` : "-";
+        return `<tr>
+          <td><strong>${esc(x.name)}</strong></td><td>${esc(x.group)}</td><td>${esc(x.host)}</td>
+          <td>${esc(x.protocol)}${x.port ? ":" + x.port : ""}</td>
+          <td><span class="tag tag-${st}">${st}</span></td>
+          <td>${lat}</td><td>${x.lastJitterMs ?? "-"} ms / ${x.lastPacketLossPercent ?? 0}%</td>
+          <td>${esc(x.qualityLabel)}</td><td><strong>${x.uptimePercent}%</strong></td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="9" style="text-align:center;">Không có thiết bị.</td></tr>`;
+
+      document.getElementById("agentRows").innerHTML = (d.remoteAgents || []).map(a => `
+        <tr>
+          <td><strong>${esc(a.displayName)}</strong></td>
+          <td>${esc(a.ipAddress)} • ${esc(a.osDescription)}</td>
+          <td><span class="tag tag-${a.isOnline ? "Online" : "Offline"}">${a.isOnline ? "Online" : "Offline"}</span></td>
+          <td><strong>${a.cpuUsagePercent}%</strong></td>
+          <td>${a.memoryUsagePercent}% (${a.memoryUsedMb}/${a.memoryTotalMb} MB)</td>
+          <td>${a.totalRxKBps} / ${a.totalTxKBps} KB/s</td>
+        </tr>
+      `).join("") || `<tr><td colspan="6" style="text-align:center;color:#64748b;">Chưa có Remote Agent nào kết nối.</td></tr>`;
+
+      document.getElementById("alertRows").innerHTML = (d.recentAlerts || []).slice(0, 20).map(a => `
+        <tr>
+          <td>${fmt(a.createdAtUtc)}</td>
+          <td><span class="tag tag-${a.severity}">${esc(a.severity)}</span></td>
+          <td>${esc(a.deviceName)} (${esc(a.host)})</td>
+          <td><strong>${esc(a.title)}</strong> — ${esc(a.message)}</td>
+          <td>${a.acknowledged ? "Đã xử lý" : "Chưa xử lý"}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" style="text-align:center;color:#64748b;">Hệ thống ổn định — chưa có cảnh báo.</td></tr>`;
+    })();
+  </script>
+</body>
+</html>

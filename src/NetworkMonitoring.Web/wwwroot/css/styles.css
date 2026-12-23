@@ -459,6 +459,71 @@ input:focus, select:focus { border-color: var(--primary); }
 
 .sidebar-overlay { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.6); z-index: 35; }
 
+/* Login Overlay */
+.login-overlay {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+  background: radial-gradient(ellipse at top right, rgba(14, 165, 233, 0.22), rgba(6, 11, 22, 0.98) 55%);
+}
+.login-card {
+  width: 100%; max-width: 430px;
+  background: var(--sidebar-bg); border: 1px solid var(--border);
+  border-radius: 18px; padding: 28px 26px; box-shadow: 0 24px 60px rgba(2, 6, 23, 0.65);
+  display: flex; flex-direction: column; gap: 18px;
+}
+.login-head { display: flex; align-items: center; gap: 14px; }
+.login-head h2 { font-size: 1.25rem; display: flex; align-items: center; gap: 8px; }
+.login-form { display: flex; flex-direction: column; gap: 12px; }
+.login-form label { display: flex; flex-direction: column; gap: 5px; font-size: 0.83rem; color: var(--muted); }
+.login-err {
+  background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fca5a5; padding: 8px 11px; border-radius: 9px; font-size: 0.8rem;
+}
+.login-demo-box {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 11px; padding: 11px 12px; display: flex; flex-direction: column; gap: 8px;
+}
+.login-demo-title { font-size: 0.76rem; color: var(--muted); font-weight: 600; }
+.login-demo-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.login-footer-link { text-align: center; font-size: 0.8rem; }
+.login-footer-link a { color: var(--primary); text-decoration: none; font-weight: 600; }
+.login-footer-link a:hover { text-decoration: underline; }
+
+/* Sidebar User Card & RBAC */
+.user-card {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 8px 10px;
+}
+.user-name { font-size: 0.8rem; font-weight: 700; color: var(--text); }
+.role-chip {
+  display: inline-block; font-size: 0.68rem; font-weight: 800; padding: 1px 7px; border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18); color: var(--primary); margin-top: 2px;
+}
+.role-chip.role-Admin { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+.role-chip.role-Viewer { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+body.role-viewer .admin-only { display: none !important; }
+
+.pulse-dot.reconnecting { background: var(--warning); }
+.settings-divider {
+  font-size: 0.76rem; font-weight: 700; color: var(--primary);
+  text-transform: uppercase; letter-spacing: 0.5px;
+  padding-top: 6px; border-top: 1px solid var(--border);
+}
+.chart-mini-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 0.84rem; gap: 8px; flex-wrap: wrap; }
+#agentCpuRamChart, #agentNetChart { width: 100%; height: 195px; display: block; }
+.agent-card { cursor: pointer; transition: border-color 0.15s, transform 0.15s; }
+.agent-card:hover { transform: translateY(-2px); border-color: rgba(56, 189, 248, 0.5); }
+.agent-card.selected-agent { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25); }
+
+.hop-list { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto; }
+.hop-row {
+  display: grid; grid-template-columns: 42px 130px 1fr 78px; align-items: center; gap: 8px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 0.79rem;
+}
+.hop-num { font-weight: 800; color: var(--primary); }
+.hop-row.dest { border-color: rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.1); }
+
 /* Responsive */
 @media (max-width: 1120px) {
   .grid-charts, .grid-main, .tools-grid, .topology-layout { grid-template-columns: 1fr; }
